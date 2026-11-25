@@ -53,3 +53,9 @@ dkms.conf
 
 # debug information files
 *.dwo
+
+# .NET / C# Build Artifacts
+bin/
+obj/
+.vs/
+*.user
