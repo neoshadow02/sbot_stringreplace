@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <UsingTask TaskName="GenerateCphAdapter" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <InputFile ParameterType="System.String" Required="true" />
+      <OutputFile ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text" />
+      <Code Type="Fragment" Language="cs">
+        <![CDATA[
+          var dir = Path.GetDirectoryName(OutputFile);
+          if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+          var source = File.ReadAllText(InputFile, Encoding.UTF8);
+          var adapted = source.Replace("public class CPHInline", "public class CPHInline : CPHInlineBase");
+          File.WriteAllText(OutputFile, adapted, Encoding.UTF8);
+        ]]>
+      </Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="GenerateCphInlineAdapter" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <_MainCsPath>$(MSBuildProjectDirectory)/../../main.cs</_MainCsPath>
+      <_GeneratedMainCs>$(IntermediateOutputPath)CPHInline.generated.cs</_GeneratedMainCs>
+    </PropertyGroup>
+    <GenerateCphAdapter InputFile="$(_MainCsPath)" OutputFile="$(_GeneratedMainCs)" />
+    <ItemGroup>
+      <Compile Include="$(_GeneratedMainCs)" />
+    </ItemGroup>
+  </Target>
+</Project>
