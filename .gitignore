@@ -59,3 +59,8 @@ bin/
 obj/
 .vs/
 *.user
+
+# Local GitHub token & downloaded updates (never commit secrets!)
+github_token.txt
+*_Updates/github_token.txt
+StringReplace_Updates/
