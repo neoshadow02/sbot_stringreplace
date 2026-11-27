@@ -5,12 +5,25 @@ using System.IO.Compression;
 using System.Text;
 using System.Threading;
 
+public class MockTwitchUser
+{
+    public string UserId { get; set; }
+    public string UserLogin { get; set; }
+    public string UserName { get; set; }
+}
+
 public class MockCph
 {
     public Dictionary<string, object> Args = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, object> Globals = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
     public List<string> Logs = new List<string>();
     public List<string> SentMessages = new List<string>();
+    public MockTwitchUser ConnectedTwitchBroadcaster = null;
+
+    public MockTwitchUser TwitchGetBroadcaster()
+    {
+        return ConnectedTwitchBroadcaster;
+    }
 
     public bool TryGetArg<T>(string argName, out T value)
     {
@@ -656,6 +669,93 @@ public class Program
                 sutFull.MockDownloadImport = (u, t) => realImportSb;
                 sutFull.DownloadUpdate();
                 AssertTrue(File.Exists(Path.Combine(updateDir, "import_v1.0.0.sb")), "Real import.sb should pass validation and be saved");
+            });
+
+            // =================================================================
+            // 5. STREAMER.BOT TWITCH/YOUTUBE BROADCASTER DETECTION TESTS
+            // =================================================================
+            RunTest("Twitch Broadcaster WITHOUT isBroadcaster is recognized via role=4, broadcastUserId, and TwitchGetBroadcaster()", () =>
+            {
+                string releaseJson = "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.0.0\"}";
+
+                // 1. role = 4 (int, as sent by Streamer.bot Twitch Command Triggered) without isBroadcaster
+                var byRoleInt = CreateSut(updateDir, disableAutoUpdate: false);
+                byRoleInt.CPH.Args["user"] = "NEoShadow02";
+                byRoleInt.CPH.Args["userName"] = "neoshadow02";
+                byRoleInt.CPH.Args["userId"] = "999001";
+                byRoleInt.CPH.Args["role"] = 4;
+                byRoleInt.MockFetchReleaseJson = (u, t) => releaseJson;
+                byRoleInt.CheckUpdateManual();
+                AssertTrue(byRoleInt.CPH.SentMessages[0].Contains("v1.0.0"), "Twitch role=4 must be accepted as broadcaster");
+
+                // 2. broadcastUserId match without isBroadcaster or role
+                var byBcId = CreateSut(updateDir, disableAutoUpdate: false);
+                byBcId.CPH.Args["user"] = "NEoShadow02";
+                byBcId.CPH.Args["userId"] = "999001";
+                byBcId.CPH.Args["broadcastUserId"] = "999001";
+                byBcId.MockFetchReleaseJson = (u, t) => releaseJson;
+                byBcId.CheckUpdateManual();
+                AssertTrue(byBcId.CPH.SentMessages[0].Contains("v1.0.0"), "Matching userId == broadcastUserId must be accepted");
+
+                // 3. CPH.TwitchGetBroadcaster() fallback without isBroadcaster, role, or broadcastUser*
+                var byApi = CreateSut(updateDir, disableAutoUpdate: false);
+                byApi.CPH.Args["user"] = "NEoShadow02";
+                byApi.CPH.Args["userName"] = "neoshadow02";
+                byApi.CPH.Args["userId"] = "999001";
+                byApi.CPH.Args["commandSource"] = "twitch";
+                byApi.CPH.ConnectedTwitchBroadcaster = new MockTwitchUser { UserId = "999001", UserLogin = "neoshadow02", UserName = "NEoShadow02" };
+                byApi.MockFetchReleaseJson = (u, t) => releaseJson;
+                byApi.CheckUpdateManual();
+                AssertTrue(byApi.CPH.SentMessages[0].Contains("v1.0.0"), "TwitchGetBroadcaster() fallback must accept connected broadcaster");
+
+                // 4. YouTube broadcaster via isOwner = true
+                var byYtOwner = CreateSut(updateDir, disableAutoUpdate: false);
+                byYtOwner.CPH.Args["user"] = "YTChannelOwner";
+                byYtOwner.CPH.Args["commandSource"] = "youtube";
+                byYtOwner.CPH.Args["isOwner"] = true;
+                byYtOwner.MockFetchReleaseJson = (u, t) => releaseJson;
+                byYtOwner.CheckUpdateManual();
+                AssertTrue(byYtOwner.CPH.SentMessages[0].Contains("v1.0.0"), "YouTube isOwner=true must be accepted");
+            });
+
+            RunTest("Anti-spoofing, Shared Chat guest protection, and non-Twitch fallback isolation", () =>
+            {
+                string releaseJson = "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.0.0\"}";
+
+                // 1. Shared Chat guest broadcaster is ALWAYS denied (even with role=4, isBroadcaster=true, matching userId)
+                var sharedGuest = CreateSut(updateDir, disableAutoUpdate: false);
+                sharedGuest.CPH.Args["user"] = "GuestBroadcaster";
+                sharedGuest.CPH.Args["userId"] = "999001";
+                sharedGuest.CPH.Args["broadcastUserId"] = "999001";
+                sharedGuest.CPH.Args["role"] = 4;
+                sharedGuest.CPH.Args["isBroadcaster"] = true;
+                sharedGuest.CPH.Args["isFromSharedChatGuest"] = true;
+                sharedGuest.MockFetchReleaseJson = (u, t) => releaseJson;
+                sharedGuest.CheckUpdateManual();
+                AssertTrue(sharedGuest.CPH.SentMessages[0].Contains("nur der Broadcaster"), "Shared Chat guest must ALWAYS be denied");
+
+                // 2. Anti-spoofing: mismatched userId vs broadcastUserId denies even if display/login names match
+                var spoofedId = CreateSut(updateDir, disableAutoUpdate: false);
+                spoofedId.CPH.Args["user"] = "NEoShadow02";
+                spoofedId.CPH.Args["userName"] = "neoshadow02";
+                spoofedId.CPH.Args["userId"] = "111111";
+                spoofedId.CPH.Args["broadcastUserId"] = "999001";
+                spoofedId.CPH.Args["broadcastUserName"] = "neoshadow02";
+                spoofedId.CPH.Args["role"] = 3; // Moderator
+                spoofedId.MockFetchReleaseJson = (u, t) => releaseJson;
+                spoofedId.CheckUpdateManual();
+                AssertTrue(spoofedId.CPH.SentMessages[0].Contains("nur der Broadcaster"), "Mismatched userId vs broadcastUserId must be denied");
+
+                // 3. Non-Twitch commandSource skips TwitchGetBroadcaster() fallback
+                var nonTwitch = CreateSut(updateDir, disableAutoUpdate: false);
+                nonTwitch.CPH.Args["user"] = "NEoShadow02";
+                nonTwitch.CPH.Args["userName"] = "neoshadow02";
+                nonTwitch.CPH.Args["userId"] = "999001";
+                nonTwitch.CPH.Args["commandSource"] = "youtube";
+                nonTwitch.CPH.ConnectedTwitchBroadcaster = new MockTwitchUser { UserId = "999001", UserLogin = "neoshadow02", UserName = "NEoShadow02" };
+                nonTwitch.MockFetchReleaseJson = (u, t) => releaseJson;
+                nonTwitch.CheckUpdateManual();
+                AssertTrue(nonTwitch.CPH.SentMessages[0].Contains("nur der Broadcaster"), "YouTube command must not pass via TwitchGetBroadcaster()");
             });
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");

@@ -710,28 +710,35 @@ public class CPHInline
         return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, UpdateDownloadFolderName);
     }
 
-    protected virtual string ReadOptionalGitHubToken()
+    protected virtual string GetOptionalGitHubToken()
     {
         try
         {
-            string envToken = Environment.GetEnvironmentVariable(GitHubTokenEnvVar);
-            if (!string.IsNullOrWhiteSpace(envToken))
-                return envToken.Trim();
-
-            string outputDir = Path.GetFullPath(GetUpdateOutputDirectory());
-            string tokenFile = Path.Combine(outputDir, GitHubTokenFileName);
-            if (File.Exists(tokenFile))
+            string outputDir = GetUpdateOutputDirectory();
+            if (!string.IsNullOrEmpty(outputDir))
             {
-                string fileToken = File.ReadAllText(tokenFile, Encoding.UTF8).Trim();
-                if (!string.IsNullOrWhiteSpace(fileToken))
-                    return fileToken;
+                string tokenPath = Path.Combine(outputDir, GitHubTokenFileName);
+                if (File.Exists(tokenPath))
+                {
+                    string cleaned = StripControlChars(File.ReadAllText(tokenPath, Encoding.UTF8)).Trim();
+                    if (!string.IsNullOrEmpty(cleaned)) return cleaned;
+                }
             }
         }
         catch (Exception ex)
         {
-            CPH.LogWarn($"{LogTag} Optional GitHub token could not be read: {SanitizeLogText(ex.Message)}");
+            CPH.LogWarn($"{LogTag} Optional GitHub token file could not be read: {SanitizeLogText(ex.Message)}");
         }
-        return null;
+
+        try
+        {
+            string envToken = Environment.GetEnvironmentVariable(GitHubTokenEnvVar);
+            string cleaned = StripControlChars(envToken).Trim();
+            if (!string.IsNullOrEmpty(cleaned)) return cleaned;
+        }
+        catch { }
+
+        return "";
     }
 
     protected virtual bool TryCopyToClipboard(string text)
@@ -797,7 +804,7 @@ public class CPHInline
             if (string.Equals(parsedUri.Host, "api.github.com", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(parsedUri.Host, "raw.githubusercontent.com", StringComparison.OrdinalIgnoreCase))
             {
-                string token = ReadOptionalGitHubToken();
+                string token = GetOptionalGitHubToken();
                 if (!string.IsNullOrEmpty(token))
                 {
                     request.Headers["Authorization"] = "Bearer " + token;
@@ -942,21 +949,99 @@ public class CPHInline
                lat > cur;
     }
 
-    private bool HasBroadcasterPermission(out string userName)
+    private bool IsArgTrue(string key)
     {
-        userName = GetArgString("userName");
-        if (string.IsNullOrEmpty(userName)) userName = GetArgString("user");
-        bool hasUserIdentity = !string.IsNullOrEmpty(userName) || !string.IsNullOrEmpty(GetArgString("userId"));
-        if (string.IsNullOrEmpty(userName)) userName = "User";
+        return TryGetArgBool(key, out bool val) && val;
+    }
 
-        if (TryGetArgBool("isBroadcaster", out bool isBroadcaster))
-            return isBroadcaster;
+    // -------------------------------------------------------------------------
+    // STREAMER.BOT BROADCASTER PERMISSION HELPERS (Defense-in-Depth)
+    // HINWEIS: Streamer.bot liefert bei Twitch 'Command Triggered' KEIN %isBroadcaster%!
+    //          Prüfung erfolgt mehrstufig: Shared-Chat-Gast-Schutz, explizite Flags,
+    //          role=4/broadcaster, %broadcastUserId%/%broadcastUserName%/%broadcastUser%
+    //          sowie CPH.TwitchGetBroadcaster()-Fallback.
+    // -------------------------------------------------------------------------
+    private bool IsCurrentUserBroadcaster()
+    {
+        // Shared-Chat-Schutz (Streamer.bot v1.0+): Gast-Broadcaster fremder Kanäle niemals zulassen
+        if (IsArgTrue("isFromSharedChatGuest"))
+            return false;
 
-        // Manueller Test im Streamer.bot-Editor liefert keine User-Argumente
-        if (!hasUserIdentity)
+        // 1. Explizite Boolean-Flags (YouTube isOwner, Custom-/Test-Trigger)
+        if (IsArgTrue("isBroadcaster") || IsArgTrue("isOwner") || IsArgTrue("isChannelOwner"))
             return true;
 
+        // 2. Streamer.bot Twitch/Kick role-Argument (4 = Broadcaster, 3 = Moderator, 2 = VIP, 1 = Viewer)
+        string role = GetArgString("role");
+        if (role == "4" || string.Equals(role, "broadcaster", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        // 3. Streamer.bot Command Triggered Broadcaster-Variablen (%broadcastUserId%, %broadcastUserName%, %broadcastUser%)
+        string userId = GetArgString("userId");
+        string userLogin = GetArgString("userName");
+        string userDisplay = GetArgString("user");
+        string effectiveLogin = !string.IsNullOrEmpty(userLogin) ? userLogin : userDisplay;
+
+        string bcId = GetArgString("broadcastUserId");
+        string bcLogin = GetArgString("broadcastUserName");
+        string bcDisplay = GetArgString("broadcastUser");
+
+        if (!string.IsNullOrEmpty(userId) && !string.IsNullOrEmpty(bcId))
+            return string.Equals(userId, bcId, StringComparison.OrdinalIgnoreCase);
+
+        if (!string.IsNullOrEmpty(effectiveLogin) && !string.IsNullOrEmpty(bcLogin))
+            return string.Equals(effectiveLogin, bcLogin, StringComparison.OrdinalIgnoreCase);
+
+        if (!string.IsNullOrEmpty(userDisplay) && !string.IsNullOrEmpty(bcDisplay))
+            return string.Equals(userDisplay, bcDisplay, StringComparison.OrdinalIgnoreCase);
+
+        // 4. Fallback: verbundenen Twitch-Broadcaster direkt über CPH.TwitchGetBroadcaster() abfragen
+        return IsConnectedTwitchBroadcaster(userId, effectiveLogin, userDisplay);
+    }
+
+    protected virtual bool IsConnectedTwitchBroadcaster(string userId, string userLogin, string userDisplay)
+    {
+        try
+        {
+            string source = GetArgString("commandSource").ToLowerInvariant();
+            if (!string.IsNullOrEmpty(source) && source != "twitch")
+                return false;
+
+            var bc = CPH.TwitchGetBroadcaster();
+            if (bc == null)
+                return false;
+
+            if (!string.IsNullOrEmpty(userId) && !string.IsNullOrEmpty(bc.UserId))
+                return string.Equals(userId, bc.UserId, StringComparison.OrdinalIgnoreCase);
+
+            if (!string.IsNullOrEmpty(userLogin) && !string.IsNullOrEmpty(bc.UserLogin))
+                return string.Equals(userLogin, bc.UserLogin, StringComparison.OrdinalIgnoreCase);
+
+            if (!string.IsNullOrEmpty(userDisplay) && !string.IsNullOrEmpty(bc.UserName))
+                return string.Equals(userDisplay, bc.UserName, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex)
+        {
+            CPH.LogWarn($"{LogTag} TwitchGetBroadcaster fallback failed: {SanitizeLogText(ex.Message)}");
+        }
         return false;
+    }
+
+    private bool HasBroadcasterPermission(out string userName)
+    {
+        string userId = GetArgString("userId");
+        string userLogin = GetArgString("userName");
+        userName = GetArgString("user");
+        if (string.IsNullOrEmpty(userName)) userName = userLogin;
+
+        bool isDirectEditorTest = !IsArgTrue("isFromSharedChatGuest") &&
+                                  string.IsNullOrEmpty(userId) &&
+                                  string.IsNullOrEmpty(userName) &&
+                                  string.IsNullOrEmpty(userLogin);
+
+        if (string.IsNullOrEmpty(userName)) userName = "User";
+
+        return IsCurrentUserBroadcaster() || isDirectEditorTest;
     }
 
     private string FormatChatSafePath(string fullPath, bool isDirectory)
