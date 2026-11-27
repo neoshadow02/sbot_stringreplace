@@ -1,12 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
+using System.Text;
 using System.Threading;
 
 public class MockCph
 {
     public Dictionary<string, object> Args = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, object> Globals = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
     public List<string> Logs = new List<string>();
+    public List<string> SentMessages = new List<string>();
 
     public bool TryGetArg<T>(string argName, out T value)
     {
@@ -23,6 +27,25 @@ public class MockCph
     public void SetArgument(string name, object value)
     {
         Args[name] = value;
+    }
+
+    public T GetGlobalVar<T>(string varName, bool persisted = true)
+    {
+        if (Globals.TryGetValue(varName, out object obj) && obj is T typed)
+        {
+            return typed;
+        }
+        return default(T);
+    }
+
+    public void SetGlobalVar(string varName, object value, bool persisted = true)
+    {
+        Globals[varName] = value;
+    }
+
+    public void SendMessage(string message, bool bot = true)
+    {
+        SentMessages.Add(message);
     }
 
     public void LogInfo(string msg)
@@ -44,6 +67,44 @@ public class MockCph
 public class CPHInlineBase
 {
     public MockCph CPH = new MockCph();
+}
+
+public class TestableCPHInline : CPHInline
+{
+    public DateTime FakeUtcNow = new DateTime(2026, 11, 27, 12, 0, 0, DateTimeKind.Utc);
+    public Func<string, int, string> MockFetchReleaseJson;
+    public Func<string, int, string> MockDownloadImport;
+    public string MockUpdateDir;
+    public bool MockClipboardResult = true;
+    public string LastClipboardText;
+    public List<string> RequestedDownloadUrls = new List<string>();
+
+    protected override DateTime GetUtcNow()
+    {
+        return FakeUtcNow;
+    }
+
+    protected override string FetchLatestReleaseJson(string apiUrl, int timeoutMs)
+    {
+        return MockFetchReleaseJson != null ? MockFetchReleaseJson(apiUrl, timeoutMs) : null;
+    }
+
+    protected override string DownloadImportString(string rawUrl, int timeoutMs)
+    {
+        RequestedDownloadUrls.Add(rawUrl);
+        return MockDownloadImport != null ? MockDownloadImport(rawUrl, timeoutMs) : null;
+    }
+
+    protected override string GetUpdateOutputDirectory()
+    {
+        return !string.IsNullOrEmpty(MockUpdateDir) ? MockUpdateDir : base.GetUpdateOutputDirectory();
+    }
+
+    protected override bool TryCopyToClipboard(string text)
+    {
+        LastClipboardText = text;
+        return MockClipboardResult;
+    }
 }
 
 public class Program
@@ -83,18 +144,49 @@ public class Program
         }
     }
 
+    private static string BuildValidSbaePayload(string version = "1.2.0")
+    {
+        string json = "{\"version\":24,\"exportedFrom\":\"1.0.7\",\"minimumVersion\":\"1.0.0-alpha.1\",\"meta\":{\"name\":\"Test\",\"version\":\"" + version + "\"},\"data\":{\"actions\":[]}}";
+        byte[] jsonBytes = Encoding.UTF8.GetBytes(json);
+        using (var ms = new MemoryStream())
+        {
+            ms.Write(new byte[] { (byte)'S', (byte)'B', (byte)'A', (byte)'E' }, 0, 4);
+            using (var gzip = new GZipStream(ms, CompressionLevel.Optimal, true))
+            {
+                gzip.Write(jsonBytes, 0, jsonBytes.Length);
+            }
+            return Convert.ToBase64String(ms.ToArray());
+        }
+    }
+
+    private static TestableCPHInline CreateSut(string updateDir, bool disableAutoUpdate = true)
+    {
+        var sut = new TestableCPHInline();
+        sut.MockUpdateDir = updateDir;
+        if (disableAutoUpdate)
+        {
+            sut.CPH.Globals["STRREPLACE_strReplaceCheckForUpdates"] = "false";
+        }
+        return sut;
+    }
+
     public static int Main()
     {
         string tempDir = Path.Combine(Path.GetTempPath(), "sbot_stringreplace_tests_" + Guid.NewGuid().ToString("N"));
+        string updateDir = Path.Combine(tempDir, "StringReplace_Updates");
         Directory.CreateDirectory(tempDir);
+        Directory.CreateDirectory(updateDir);
 
         try
         {
             string defaultReplFile = Path.Combine(tempDir, "replacements.txt");
 
+            // =================================================================
+            // 1. STRING REPLACE ENGINE TESTS
+            // =================================================================
             RunTest("Empty or whitespace input sets cleanedText to empty string", () =>
             {
-                var sut = new CPHInline();
+                var sut = CreateSut(updateDir);
                 sut.CPH.Args["inputText"] = "   \t  ";
                 bool result = sut.Execute();
 
@@ -107,7 +199,7 @@ public class Program
                 string emptyFile = Path.Combine(tempDir, "empty.txt");
                 File.WriteAllText(emptyFile, "# no rules\n");
 
-                var sutRaw = new CPHInline();
+                var sutRaw = CreateSut(updateDir);
                 sutRaw.CPH.Args["inputText"] = "   ";
                 sutRaw.CPH.Args["rawInput"] = "from rawInput";
                 sutRaw.CPH.Args["message"] = "from message";
@@ -115,7 +207,7 @@ public class Program
                 sutRaw.Execute();
                 AssertEqual("from rawInput", (string)sutRaw.CPH.Args["cleanedText"]);
 
-                var sutMsg = new CPHInline();
+                var sutMsg = CreateSut(updateDir);
                 sutMsg.CPH.Args["inputText"] = "";
                 sutMsg.CPH.Args["rawInput"] = "";
                 sutMsg.CPH.Args["message"] = "from message";
@@ -126,7 +218,7 @@ public class Program
 
             RunTest("Auto-creates replacements.txt and applies default rules", () =>
             {
-                var sut = new CPHInline();
+                var sut = CreateSut(updateDir);
                 sut.CPH.Args["inputText"] = "Hallo   über\\nWelt\r\n:smile: :heart: BADWORD https://example.com";
                 sut.CPH.Args["filePath"] = defaultReplFile;
                 sut.Execute();
@@ -140,7 +232,7 @@ public class Program
 
             RunTest("Single filter (findText + replaceText) is case-insensitive and handles literal $", () =>
             {
-                var sut = new CPHInline();
+                var sut = CreateSut(updateDir);
                 sut.CPH.Args["inputText"] = "Preis: PRICE und price";
                 sut.CPH.Args["findText"] = "price";
                 sut.CPH.Args["replaceText"] = "$100 ($&) $$";
@@ -152,7 +244,7 @@ public class Program
 
             RunTest("Single filter with explicit empty replaceText removes target", () =>
             {
-                var sut = new CPHInline();
+                var sut = CreateSut(updateDir);
                 sut.CPH.Args["inputText"] = "Hallo GEHEIM Welt";
                 sut.CPH.Args["findText"] = "geheim";
                 sut.CPH.Args["replaceText"] = "";
@@ -164,7 +256,7 @@ public class Program
 
             RunTest("Single filter without replaceText defaults to single space", () =>
             {
-                var sut = new CPHInline();
+                var sut = CreateSut(updateDir);
                 sut.CPH.Args["inputText"] = "foo|bar";
                 sut.CPH.Args["findText"] = "|";
                 sut.CPH.Args["filePath"] = defaultReplFile;
@@ -178,7 +270,7 @@ public class Program
                 string emptyFile = Path.Combine(tempDir, "empty_rules.txt");
                 File.WriteAllText(emptyFile, "");
 
-                var sut = new CPHInline();
+                var sut = CreateSut(updateDir);
                 sut.CPH.Args["inputText"] = "Alpha\\nBeta\nGamma|Delta";
                 sut.CPH.Args["filterRules"] = "\\n= ; Alpha=One; |";
                 sut.CPH.Args["filePath"] = emptyFile;
@@ -192,42 +284,39 @@ public class Program
                 string cacheFile = Path.Combine(tempDir, "cache_test.txt");
                 File.WriteAllText(cacheFile, "alpha=1\n");
 
-                var first = new CPHInline();
+                var first = CreateSut(updateDir);
                 first.CPH.Args["inputText"] = "alpha";
                 first.CPH.Args["filePath"] = cacheFile;
                 first.Execute();
                 AssertEqual("1", (string)first.CPH.Args["cleanedText"]);
                 AssertTrue(first.CPH.Logs.Exists(l => l.Contains("Cache geladen")), "First call should load cache");
 
-                var second = new CPHInline();
+                var second = CreateSut(updateDir);
                 second.CPH.Args["inputText"] = "alpha";
                 second.CPH.Args["filePath"] = cacheFile;
                 second.Execute();
                 AssertEqual("1", (string)second.CPH.Args["cleanedText"]);
                 AssertTrue(!second.CPH.Logs.Exists(l => l.Contains("Cache geladen")), "Second call should hit cache");
 
-                // Force reload via string argument "true"
-                var reloadStr = new CPHInline();
+                var reloadStr = CreateSut(updateDir);
                 reloadStr.CPH.Args["inputText"] = "alpha";
                 reloadStr.CPH.Args["filePath"] = cacheFile;
                 reloadStr.CPH.Args["reloadCache"] = "true";
                 reloadStr.Execute();
                 AssertTrue(reloadStr.CPH.Logs.Exists(l => l.Contains("Cache geladen")), "reloadCache='true' should reload");
 
-                // Force reload via bool argument true
-                var reloadBool = new CPHInline();
+                var reloadBool = CreateSut(updateDir);
                 reloadBool.CPH.Args["inputText"] = "alpha";
                 reloadBool.CPH.Args["filePath"] = cacheFile;
                 reloadBool.CPH.Args["reloadCache"] = true;
                 reloadBool.Execute();
                 AssertTrue(reloadBool.CPH.Logs.Exists(l => l.Contains("Cache geladen")), "reloadCache=true should reload");
 
-                // File timestamp modification triggers automatic reload
                 Thread.Sleep(50);
                 File.WriteAllText(cacheFile, "alpha=2\n");
                 File.SetLastWriteTimeUtc(cacheFile, DateTime.UtcNow.AddSeconds(2));
 
-                var updated = new CPHInline();
+                var updated = CreateSut(updateDir);
                 updated.CPH.Args["inputText"] = "alpha";
                 updated.CPH.Args["filePath"] = cacheFile;
                 updated.Execute();
@@ -240,7 +329,7 @@ public class Program
                 string dupFile = Path.Combine(tempDir, "duplicates.txt");
                 File.WriteAllText(dupFile, "word=first\nWORD=second\n");
 
-                var sut = new CPHInline();
+                var sut = CreateSut(updateDir);
                 sut.CPH.Args["inputText"] = "word";
                 sut.CPH.Args["filePath"] = dupFile;
                 sut.Execute();
@@ -255,7 +344,7 @@ public class Program
                 File.WriteAllText(blockerFile, "not a directory");
                 string invalidPath = Path.Combine(blockerFile, "replacements.txt");
 
-                var sut = new CPHInline();
+                var sut = CreateSut(updateDir);
                 sut.CPH.Args["inputText"] = "  hello   world  ";
                 sut.CPH.Args["filePath"] = invalidPath;
                 bool ok = sut.Execute();
@@ -264,6 +353,309 @@ public class Program
                 AssertEqual("hello world", (string)sut.CPH.Args["cleanedText"]);
                 AssertTrue(sut.CPH.Logs.Exists(l => l.Contains("ERROR:")), "Error should be logged");
                 AssertTrue(!sut.CPH.Logs.Exists(l => l.Contains("Cache geladen")), "Must not log fake cache load");
+            });
+
+            // =================================================================
+            // 2. MULTILINGUAL (8 LANGUAGES + CUSTOM) TESTS
+            // =================================================================
+            RunTest("All 8 built-in languages work and UpdateDenied is strictly Broadcaster-only", () =>
+            {
+                var langChecks = new Dictionary<string, string>
+                {
+                    { "de", "nur der Broadcaster" },
+                    { "en", "only the broadcaster" },
+                    { "es", "solo el broadcaster" },
+                    { "fr", "seul le broadcaster" },
+                    { "pt-br", "apenas o broadcaster" },
+                    { "tr", "sadece yayıncı" },
+                    { "nl", "alleen de broadcaster" },
+                    { "pl", "tylko streamer" }
+                };
+
+                foreach (var kv in langChecks)
+                {
+                    var sut = CreateSut(updateDir, disableAutoUpdate: false);
+                    sut.CPH.Args["strReplaceLanguage"] = kv.Key;
+                    sut.CPH.Args["userName"] = "ModUser";
+                    sut.CPH.Args["isBroadcaster"] = false;
+                    sut.CPH.Args["isModerator"] = true;
+                    sut.CheckUpdateManual();
+
+                    AssertEqual(1, sut.CPH.SentMessages.Count, $"Expected 1 denied msg for {kv.Key}");
+                    string msg = sut.CPH.SentMessages[0];
+                    AssertTrue(msg.IndexOf(kv.Value, StringComparison.OrdinalIgnoreCase) >= 0,
+                        $"Language '{kv.Key}' denied message '{msg}' should contain '{kv.Value}'");
+                    AssertTrue(msg.IndexOf("Moderator", StringComparison.OrdinalIgnoreCase) < 0 &&
+                               msg.IndexOf("Moderatör", StringComparison.OrdinalIgnoreCase) < 0 &&
+                               msg.IndexOf("Modérateur", StringComparison.OrdinalIgnoreCase) < 0,
+                        $"Language '{kv.Key}' must NOT mention Moderators in UpdateDenied: '{msg}'");
+                }
+            });
+
+            RunTest("Language aliases normalize properly and unknown falls back to 'de'", () =>
+            {
+                var sutEn = CreateSut(updateDir, disableAutoUpdate: false);
+                sutEn.CPH.Args["strReplaceLanguage"] = "English";
+                sutEn.CPH.Args["isBroadcaster"] = true;
+                sutEn.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.0.0\"}";
+                sutEn.CheckUpdateManual();
+                AssertTrue(sutEn.CPH.SentMessages[0].Contains("is up to date"), "English alias should produce EN message");
+
+                var sutFallback = CreateSut(updateDir, disableAutoUpdate: false);
+                sutFallback.CPH.Args["strReplaceLanguage"] = "klingon";
+                sutFallback.CPH.Args["isBroadcaster"] = true;
+                sutFallback.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.0.0\"}";
+                sutFallback.CheckUpdateManual();
+                AssertTrue(sutFallback.CPH.SentMessages[0].Contains("auf dem neuesten Stand"), "Unknown language should fall back to DE");
+            });
+
+            RunTest("Custom language mode uses placeholders and appends fallback URL when omitted", () =>
+            {
+                var sut = CreateSut(updateDir, disableAutoUpdate: false);
+                sut.CPH.Args["strReplaceLanguage"] = "eigen";
+                sut.CPH.Args["strReplaceMsgUpdateAvailable"] = "CUSTOM NEW v%latestVersion%";
+                sut.CPH.Args["isBroadcaster"] = true;
+                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.2.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.2.0\"}";
+                sut.CheckUpdateManual();
+
+                AssertEqual(1, sut.CPH.SentMessages.Count);
+                AssertTrue(sut.CPH.SentMessages[0].Contains("CUSTOM NEW v1.2.0"), "Custom template should be used");
+                AssertTrue(sut.CPH.SentMessages[0].Contains("https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.2.0"),
+                    "FormatTemplateWithFallback should append release URL when %url% is omitted");
+                AssertEqual("CUSTOM NEW v%latestVersion%", (string)sut.CPH.Globals["STRREPLACE_strReplaceMsgUpdateAvailable"]);
+            });
+
+            RunTest("Built-in language does NOT persist custom message globals", () =>
+            {
+                var sut = CreateSut(updateDir, disableAutoUpdate: false);
+                sut.CPH.Args["strReplaceLanguage"] = "en";
+                sut.CPH.Args["strReplaceMsgUpdateUpToDate"] = "SHOULD NOT BE SAVED";
+                sut.CPH.Args["isBroadcaster"] = true;
+                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.0.0\"}";
+                sut.CheckUpdateManual();
+
+                AssertTrue(!sut.CPH.Globals.ContainsKey("STRREPLACE_strReplaceMsgUpdateUpToDate"),
+                    "Custom message keys must only be persisted in custom mode");
+            });
+
+            // =================================================================
+            // 3. UPDATE CHECKER & SECURITY TESTS (STRICTLY BROADCASTER-ONLY)
+            // =================================================================
+            RunTest("Manual update check and download reject Viewers and Moderators, allow Broadcaster & Editor Test", () =>
+            {
+                // Viewer rejected on CheckUpdateManual
+                var viewerCheck = CreateSut(updateDir, disableAutoUpdate: false);
+                viewerCheck.CPH.Args["user"] = "NormalViewer";
+                viewerCheck.CPH.Args["isBroadcaster"] = false;
+                viewerCheck.CheckUpdateManual();
+                AssertTrue(viewerCheck.CPH.SentMessages[0].Contains("NormalViewer"), "Viewer should be denied");
+                AssertTrue(!viewerCheck.CPH.Globals.ContainsKey("STRREPLACE_last_manual_update_iso"), "Denied user must not trigger check");
+
+                // Moderator rejected on DownloadUpdate
+                var modDl = CreateSut(updateDir, disableAutoUpdate: false);
+                modDl.CPH.Args["userName"] = "SuperMod";
+                modDl.CPH.Args["isModerator"] = true;
+                modDl.CPH.Args["isBroadcaster"] = false;
+                modDl.DownloadUpdate();
+                AssertTrue(modDl.CPH.SentMessages[0].Contains("SuperMod"), "Moderator must be denied download");
+                AssertEqual(0, modDl.RequestedDownloadUrls.Count);
+
+                // User without isBroadcaster flag rejected
+                var omittedFlag = CreateSut(updateDir, disableAutoUpdate: false);
+                omittedFlag.CPH.Args["user"] = "SneakyUser";
+                omittedFlag.CPH.Args["isModerator"] = true;
+                omittedFlag.CheckUpdateManual();
+                AssertTrue(omittedFlag.CPH.SentMessages[0].Contains("SneakyUser"), "Missing isBroadcaster with user identity must be denied");
+
+                // Editor Test (no user args) allowed
+                var editorTest = CreateSut(updateDir, disableAutoUpdate: false);
+                editorTest.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.0.0\"}";
+                editorTest.CheckUpdateManual();
+                AssertTrue(editorTest.CPH.SentMessages[0].Contains("v1.0.0"), "Editor test without user identity should be allowed");
+            });
+
+            RunTest("Phishing html_url is rejected and replaced with GitHubReleasesFallbackUrl", () =>
+            {
+                var sut = CreateSut(updateDir, disableAutoUpdate: false);
+                sut.CPH.Args["isBroadcaster"] = true;
+                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v2.0.0\",\"html_url\":\"https://evil.example.com/phishing\"}";
+                sut.CheckUpdateManual();
+
+                AssertEqual(1, sut.CPH.SentMessages.Count);
+                AssertTrue(!sut.CPH.SentMessages[0].Contains("evil.example.com"), "Phishing URL must be blocked");
+                AssertTrue(sut.CPH.SentMessages[0].Contains("https://github.com/neoshadow02/sbot_stringreplace/releases/latest"),
+                    "Fallback URL must be used");
+            });
+
+            RunTest("Manual update check enforces 15s cooldown", () =>
+            {
+                var sut = CreateSut(updateDir, disableAutoUpdate: false);
+                int fetchCount = 0;
+                sut.CPH.Args["isBroadcaster"] = true;
+                sut.MockFetchReleaseJson = (u, t) =>
+                {
+                    fetchCount++;
+                    return "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.0.0\"}";
+                };
+
+                sut.CheckUpdateManual();
+                sut.FakeUtcNow = sut.FakeUtcNow.AddSeconds(5);
+                sut.CheckUpdateManual();
+                AssertEqual(1, fetchCount, "Second manual check within 15s should be throttled");
+
+                sut.FakeUtcNow = sut.FakeUtcNow.AddSeconds(15);
+                sut.CheckUpdateManual();
+                AssertEqual(2, fetchCount, "Check after cooldown should proceed");
+            });
+
+            RunTest("Scheduled 24h update check in Execute() runs once per 24h", () =>
+            {
+                string emptyFile = Path.Combine(tempDir, "sched_empty.txt");
+                File.WriteAllText(emptyFile, "");
+
+                var sut = CreateSut(updateDir, disableAutoUpdate: false);
+                int fetchCount = 0;
+                sut.MockFetchReleaseJson = (u, t) =>
+                {
+                    fetchCount++;
+                    return "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.0.0\"}";
+                };
+                sut.CPH.Args["inputText"] = "hello";
+                sut.CPH.Args["filePath"] = emptyFile;
+
+                sut.Execute();
+                sut.FakeUtcNow = sut.FakeUtcNow.AddHours(12);
+                sut.Execute();
+                AssertEqual(1, fetchCount, "Should not re-check within 24h");
+
+                sut.FakeUtcNow = sut.FakeUtcNow.AddHours(13);
+                sut.Execute();
+                AssertEqual(2, fetchCount, "Should re-check after 24h");
+            });
+
+            // =================================================================
+            // 4. DUAL-PACKAGE 1-CLICK DOWNLOAD TESTS (update.sb / import.sb)
+            // =================================================================
+            RunTest("DownloadUpdate defaults to update.sb, validates SBAE, writes file, copies clipboard & uses chat-safe path", () =>
+            {
+                string validPayload = BuildValidSbaePayload("1.2.0");
+                var sut = CreateSut(updateDir, disableAutoUpdate: false);
+                sut.CPH.Args["isBroadcaster"] = true;
+                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.2.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.2.0\"}";
+                sut.MockDownloadImport = (u, t) => u.EndsWith("/update.sb") ? validPayload : null;
+                sut.MockClipboardResult = true;
+
+                sut.DownloadUpdate();
+
+                AssertEqual(1, sut.RequestedDownloadUrls.Count);
+                AssertTrue(sut.RequestedDownloadUrls[0].EndsWith("/v1.2.0/update.sb"), "Default should request update.sb");
+                string expectedFile = Path.Combine(updateDir, "update_v1.2.0.sb");
+                AssertTrue(File.Exists(expectedFile), "update_v1.2.0.sb should be written");
+                AssertEqual(validPayload, File.ReadAllText(expectedFile, Encoding.ASCII));
+                AssertEqual(validPayload, sut.LastClipboardText);
+                AssertEqual(1, sut.CPH.SentMessages.Count);
+                AssertTrue(sut.CPH.SentMessages[0].Contains("update_v1.2.0.sb"), "Chat message should show filename");
+                AssertTrue(!sut.CPH.SentMessages[0].Contains(tempDir), "Chat message must NOT leak full absolute path");
+            });
+
+            RunTest("DownloadUpdate falls back to import.sb when update.sb is missing", () =>
+            {
+                string validPayload = BuildValidSbaePayload("1.3.0");
+                var sut = CreateSut(updateDir, disableAutoUpdate: false);
+                sut.CPH.Args["isBroadcaster"] = true;
+                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.3.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.3.0\"}";
+                sut.MockDownloadImport = (u, t) => u.EndsWith("/import.sb") ? validPayload : null;
+                sut.MockClipboardResult = false;
+
+                sut.DownloadUpdate();
+
+                AssertEqual(2, sut.RequestedDownloadUrls.Count);
+                AssertTrue(sut.RequestedDownloadUrls[0].EndsWith("/update.sb"), "First tries update.sb");
+                AssertTrue(sut.RequestedDownloadUrls[1].EndsWith("/import.sb"), "Falls back to import.sb");
+                AssertTrue(File.Exists(Path.Combine(updateDir, "import_v1.3.0.sb")), "import_v1.3.0.sb should be saved");
+                AssertTrue(sut.CPH.SentMessages[0].Contains("Inhalt kopieren"), "Clipboard failure should use FileOnly message");
+            });
+
+            RunTest("DownloadUpdate with 'force full' downloads import.sb directly even when up to date", () =>
+            {
+                string validPayload = BuildValidSbaePayload("1.0.0");
+                var sut = CreateSut(updateDir, disableAutoUpdate: false);
+                sut.CPH.Args["isBroadcaster"] = true;
+                sut.CPH.Args["rawInput"] = "force full";
+                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.0.0\"}";
+                sut.MockDownloadImport = (u, t) => validPayload;
+
+                sut.DownloadUpdate();
+
+                AssertEqual(1, sut.RequestedDownloadUrls.Count);
+                AssertTrue(sut.RequestedDownloadUrls[0].EndsWith("/v1.0.0/import.sb"), "'full' flag must request import.sb directly");
+                AssertTrue(File.Exists(Path.Combine(updateDir, "import_v1.0.0.sb")), "import_v1.0.0.sb should be written");
+            });
+
+            RunTest("DownloadUpdate rejects malicious tag_name and invalid SBAE payloads", () =>
+            {
+                var badTag = CreateSut(updateDir, disableAutoUpdate: false);
+                badTag.CPH.Args["isBroadcaster"] = true;
+                badTag.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"../../etc/passwd\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/latest\"}";
+                badTag.DownloadUpdate();
+                AssertEqual(0, badTag.RequestedDownloadUrls.Count, "Malicious tag_name must be rejected before download");
+                AssertTrue(badTag.CPH.SentMessages[0].Contains("fehlgeschlagen"), "Failure message expected");
+
+                var badPayload = CreateSut(updateDir, disableAutoUpdate: false);
+                badPayload.CPH.Args["isBroadcaster"] = true;
+                badPayload.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v9.9.9\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v9.9.9\"}";
+                badPayload.MockDownloadImport = (u, t) => "NOT_A_VALID_SBAE_STRING";
+                badPayload.DownloadUpdate();
+                AssertTrue(!File.Exists(Path.Combine(updateDir, "update_v9.9.9.sb")), "Invalid payload must NOT be written to disk");
+                AssertTrue(badPayload.CPH.SentMessages[0].Contains("fehlgeschlagen"), "Failure message expected for bad payload");
+            });
+
+            RunTest("CheckUpdateManual 'get' alias delegates to Broadcaster-only download", () =>
+            {
+                string validPayload = BuildValidSbaePayload("1.4.0");
+                var sut = CreateSut(updateDir, disableAutoUpdate: false);
+                sut.CPH.Args["isBroadcaster"] = true;
+                sut.CPH.Args["rawInput"] = "get";
+                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.4.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.4.0\"}";
+                sut.MockDownloadImport = (u, t) => validPayload;
+
+                sut.CheckUpdateManual();
+                AssertTrue(File.Exists(Path.Combine(updateDir, "update_v1.4.0.sb")), "!strReplaceUpdate get should download update.sb");
+            });
+
+            RunTest("Real repo import.sb and update.sb pass CPHInline SBAE/GZip/JSON integrity validation", () =>
+            {
+                string dir = AppContext.BaseDirectory;
+                string repoRoot = null;
+                for (int i = 0; i < 8 && !string.IsNullOrEmpty(dir); i++)
+                {
+                    if (File.Exists(Path.Combine(dir, "import.sb")) && File.Exists(Path.Combine(dir, "update.sb")))
+                    {
+                        repoRoot = dir;
+                        break;
+                    }
+                    dir = Path.GetDirectoryName(dir);
+                }
+
+                AssertTrue(!string.IsNullOrEmpty(repoRoot), "Could not locate import.sb and update.sb in parent directories");
+                string realUpdateSb = File.ReadAllText(Path.Combine(repoRoot, "update.sb"), Encoding.ASCII).Trim();
+                string realImportSb = File.ReadAllText(Path.Combine(repoRoot, "import.sb"), Encoding.ASCII).Trim();
+
+                var sutUpdate = CreateSut(updateDir, disableAutoUpdate: false);
+                sutUpdate.CPH.Args["isBroadcaster"] = true;
+                sutUpdate.CPH.Args["rawInput"] = "force";
+                sutUpdate.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.0.0\"}";
+                sutUpdate.MockDownloadImport = (u, t) => realUpdateSb;
+                sutUpdate.DownloadUpdate();
+                AssertTrue(File.Exists(Path.Combine(updateDir, "update_v1.0.0.sb")), "Real update.sb should pass validation and be saved");
+
+                var sutFull = CreateSut(updateDir, disableAutoUpdate: false);
+                sutFull.CPH.Args["isBroadcaster"] = true;
+                sutFull.CPH.Args["rawInput"] = "force full";
+                sutFull.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.0.0\"}";
+                sutFull.MockDownloadImport = (u, t) => realImportSb;
+                sutFull.DownloadUpdate();
+                AssertTrue(File.Exists(Path.Combine(updateDir, "import_v1.0.0.sb")), "Real import.sb should pass validation and be saved");
             });
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
