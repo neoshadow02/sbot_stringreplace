@@ -1,0 +1,8 @@
+# Enforce deterministic LF line endings across Linux, macOS, and Windows
+# so byte-for-byte checks between main.cs, import.sb, update.sb, and README.md stay identical.
+*.cs text eol=lf
+*.csproj text eol=lf
+*.sb text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.yml text eol=lf

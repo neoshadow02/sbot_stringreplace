@@ -660,7 +660,7 @@ def main():
     parser.add_argument("--verify", action="store_true", help="Verify existing import.sb, update.sb, main.cs, and README.md")
     args = parser.parse_args()
 
-    main_cs_bytes = open(MAIN_CS_PATH, "rb").read()
+    main_cs_bytes = open(MAIN_CS_PATH, "rb").read().replace(b"\r\n", b"\n")
     version = extract_script_version(main_cs_bytes.decode("utf-8"))
 
     if args.verify:
