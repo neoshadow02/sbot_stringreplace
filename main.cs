@@ -1100,15 +1100,85 @@ public class CPHInline
                lat > cur;
     }
 
+    private bool IsArgTrue(string key)
+    {
+        return TryGetArgBool(key, out bool val) && val;
+    }
+
+    // Streamer.bot Twitch 'Command Triggered' does NOT populate %isBroadcaster%!
+    // Always check Shared Chat guest protection, explicit flags, role=4,
+    // %broadcastUserId%/%broadcastUserName%/%broadcastUser%, and CPH.TwitchGetBroadcaster() fallback.
+    private bool IsCurrentUserBroadcaster()
+    {
+        if (IsArgTrue("isFromSharedChatGuest"))
+            return false;
+
+        if (IsArgTrue("isBroadcaster") || IsArgTrue("isOwner") || IsArgTrue("isChannelOwner"))
+            return true;
+
+        string role = GetArgString("role");
+        if (role == "4" || string.Equals(role, "broadcaster", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        string userId = GetArgString("userId");
+        string userLogin = GetArgString("userName");
+        string userDisplay = GetArgString("user");
+        string effectiveLogin = !string.IsNullOrEmpty(userLogin) ? userLogin : userDisplay;
+
+        string bcId = GetArgString("broadcastUserId");
+        string bcLogin = GetArgString("broadcastUserName");
+        string bcDisplay = GetArgString("broadcastUser");
+
+        if (!string.IsNullOrEmpty(userId) && !string.IsNullOrEmpty(bcId))
+            return string.Equals(userId, bcId, StringComparison.OrdinalIgnoreCase);
+
+        if (!string.IsNullOrEmpty(effectiveLogin) && !string.IsNullOrEmpty(bcLogin))
+            return string.Equals(effectiveLogin, bcLogin, StringComparison.OrdinalIgnoreCase);
+
+        if (!string.IsNullOrEmpty(userDisplay) && !string.IsNullOrEmpty(bcDisplay))
+            return string.Equals(userDisplay, bcDisplay, StringComparison.OrdinalIgnoreCase);
+
+        return IsConnectedTwitchBroadcaster(userId, effectiveLogin, userDisplay);
+    }
+
+    protected virtual bool IsConnectedTwitchBroadcaster(string userId, string userLogin, string userDisplay)
+    {
+        try
+        {
+            string source = GetArgString("commandSource").ToLowerInvariant();
+            if (!string.IsNullOrEmpty(source) && source != "twitch" && source != "twitchwhisper" && source != "whisper")
+                return false;
+
+            var bc = CPH.TwitchGetBroadcaster();
+            if (bc == null)
+                return false;
+
+            if (!string.IsNullOrEmpty(userId) && !string.IsNullOrEmpty(bc.UserId))
+                return string.Equals(userId, bc.UserId, StringComparison.OrdinalIgnoreCase);
+
+            if (!string.IsNullOrEmpty(userLogin) && !string.IsNullOrEmpty(bc.UserLogin))
+                return string.Equals(userLogin, bc.UserLogin, StringComparison.OrdinalIgnoreCase);
+
+            if (!string.IsNullOrEmpty(userDisplay) && !string.IsNullOrEmpty(bc.UserName))
+                return string.Equals(userDisplay, bc.UserName, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex)
+        {
+            CPH.LogWarn($"{LogTag} TwitchGetBroadcaster fallback failed: {SanitizeLogText(ex.Message)}");
+        }
+        return false;
+    }
+
     private bool HasBroadcasterPermission(out string userName)
     {
+        string userId = GetArgString("userId");
         userName = GetArgString("userName");
         if (string.IsNullOrEmpty(userName)) userName = GetArgString("user");
-        bool hasUserIdentity = !string.IsNullOrEmpty(userName) || !string.IsNullOrEmpty(GetArgString("userId"));
+        bool hasUserIdentity = !string.IsNullOrEmpty(userName) || !string.IsNullOrEmpty(userId);
         if (string.IsNullOrEmpty(userName)) userName = "User";
 
-        if (TryGetArgBool("isBroadcaster", out bool isBroadcaster))
-            return isBroadcaster;
+        if (IsCurrentUserBroadcaster())
+            return true;
 
         // Manueller Test im Streamer.bot-Editor liefert keine User-Argumente
         if (!hasUserIdentity)

@@ -62,6 +62,20 @@ public class MockCph
     {
         Logs.Add("ERROR: " + msg);
     }
+
+    public MockTwitchUserInfo BroadcasterInfo;
+
+    public MockTwitchUserInfo TwitchGetBroadcaster()
+    {
+        return BroadcasterInfo;
+    }
+}
+
+public class MockTwitchUserInfo
+{
+    public string UserId { get; set; }
+    public string UserLogin { get; set; }
+    public string UserName { get; set; }
 }
 
 public class CPHInlineBase
@@ -711,6 +725,60 @@ public class Program
                 sutFull.MockDownloadImport = (u, t) => realImportSb;
                 sutFull.DownloadUpdate();
                 AssertTrue(File.Exists(Path.Combine(sutFull.TestGetUpdateVersionDirectory("1.0.0"), "import.sb")), "Real import.sb should pass validation and be saved");
+            });
+
+            RunTest("Twitch Broadcaster detection works without %isBroadcaster% (role=4, broadcastUserId, TwitchGetBroadcaster, Shared Chat guest block)", () =>
+            {
+                string releaseJson = "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.0.0\"}";
+
+                // 1. role=4 without isBroadcaster
+                var sutRole = CreateSut(updateDir, disableAutoUpdate: false);
+                sutRole.CPH.Args["userName"] = "neoshadow02";
+                sutRole.CPH.Args["userId"] = "12345";
+                sutRole.CPH.Args["role"] = "4";
+                sutRole.MockFetchReleaseJson = (u, t) => releaseJson;
+                sutRole.CheckUpdateManual();
+                AssertTrue(sutRole.CPH.SentMessages.Count == 1 && sutRole.CPH.SentMessages[0].Contains("neuesten Stand"), "role=4 should be recognized as broadcaster");
+
+                // 2. broadcastUserId == userId without isBroadcaster or role
+                var sutBcId = CreateSut(updateDir, disableAutoUpdate: false);
+                sutBcId.CPH.Args["userName"] = "neoshadow02";
+                sutBcId.CPH.Args["userId"] = "12345";
+                sutBcId.CPH.Args["broadcastUserId"] = "12345";
+                sutBcId.MockFetchReleaseJson = (u, t) => releaseJson;
+                sutBcId.CheckUpdateManual();
+                AssertTrue(sutBcId.CPH.SentMessages.Count == 1 && sutBcId.CPH.SentMessages[0].Contains("neuesten Stand"), "matching broadcastUserId should be recognized as broadcaster");
+
+                // 3. CPH.TwitchGetBroadcaster() fallback without isBroadcaster, role, or broadcastUserId
+                var sutApi = CreateSut(updateDir, disableAutoUpdate: false);
+                sutApi.CPH.Args["userName"] = "neoshadow02";
+                sutApi.CPH.Args["userId"] = "12345";
+                sutApi.CPH.Args["commandSource"] = "twitch";
+                sutApi.CPH.BroadcasterInfo = new MockTwitchUserInfo { UserId = "12345", UserLogin = "neoshadow02", UserName = "NEoShadow02" };
+                sutApi.MockFetchReleaseJson = (u, t) => releaseJson;
+                sutApi.CheckUpdateManual();
+                AssertTrue(sutApi.CPH.SentMessages.Count == 1 && sutApi.CPH.SentMessages[0].Contains("neuesten Stand"), "TwitchGetBroadcaster fallback should recognize broadcaster");
+
+                // 4. Shared Chat guest broadcaster MUST be blocked even with role=4 & isBroadcaster=true
+                var sutGuest = CreateSut(updateDir, disableAutoUpdate: false);
+                sutGuest.CPH.Args["userName"] = "guest_streamer";
+                sutGuest.CPH.Args["userId"] = "99999";
+                sutGuest.CPH.Args["role"] = "4";
+                sutGuest.CPH.Args["isBroadcaster"] = true;
+                sutGuest.CPH.Args["isFromSharedChatGuest"] = true;
+                sutGuest.MockFetchReleaseJson = (u, t) => releaseJson;
+                sutGuest.CheckUpdateManual();
+                AssertTrue(sutGuest.CPH.SentMessages.Count == 1 && sutGuest.CPH.SentMessages[0].Contains("nur der Broadcaster"), "Shared Chat guest must be denied");
+
+                // 5. Mismatched userId vs broadcastUserId MUST be blocked (anti-spoofing)
+                var sutSpoof = CreateSut(updateDir, disableAutoUpdate: false);
+                sutSpoof.CPH.Args["userName"] = "neoshadow02";
+                sutSpoof.CPH.Args["userId"] = "99999";
+                sutSpoof.CPH.Args["broadcastUserId"] = "12345";
+                sutSpoof.CPH.Args["broadcastUserName"] = "neoshadow02";
+                sutSpoof.MockFetchReleaseJson = (u, t) => releaseJson;
+                sutSpoof.CheckUpdateManual();
+                AssertTrue(sutSpoof.CPH.SentMessages.Count == 1 && sutSpoof.CPH.SentMessages[0].Contains("nur der Broadcaster"), "Mismatched userId vs broadcastUserId must be denied");
             });
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
