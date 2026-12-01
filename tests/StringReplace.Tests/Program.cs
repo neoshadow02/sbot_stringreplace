@@ -74,7 +74,8 @@ public class TestableCPHInline : CPHInline
     public DateTime FakeUtcNow = new DateTime(2026, 11, 27, 12, 0, 0, DateTimeKind.Utc);
     public Func<string, int, string> MockFetchReleaseJson;
     public Func<string, int, string> MockDownloadImport;
-    public string MockUpdateDir;
+    public string MockBaseDir;
+    public Func<string, string, bool> MockCreateReadmeShortcut;
     public bool MockClipboardResult = true;
     public string LastClipboardText;
     public List<string> RequestedDownloadUrls = new List<string>();
@@ -95,10 +96,20 @@ public class TestableCPHInline : CPHInline
         return MockDownloadImport != null ? MockDownloadImport(rawUrl, timeoutMs) : null;
     }
 
-    protected override string GetUpdateOutputDirectory()
+    protected override string GetBaseDirectory()
     {
-        return !string.IsNullOrEmpty(MockUpdateDir) ? MockUpdateDir : base.GetUpdateOutputDirectory();
+        return !string.IsNullOrEmpty(MockBaseDir) ? MockBaseDir : base.GetBaseDirectory();
     }
+
+    protected override bool TryCreatePluginReadmeShortcut(string pluginRoot, string repoUrl)
+    {
+        return MockCreateReadmeShortcut != null ? MockCreateReadmeShortcut(pluginRoot, repoUrl) : false;
+    }
+
+    public string TestGetPluginRootDirectory() => GetPluginRootDirectory();
+    public string TestGetDataDirectory() => GetDataDirectory();
+    public string TestGetUpdateVersionDirectory(string cleanVersion) => GetUpdateVersionDirectory(cleanVersion);
+    public string TestGetOptionalGitHubToken() => GetOptionalGitHubToken();
 
     protected override bool TryCopyToClipboard(string text)
     {
@@ -159,10 +170,10 @@ public class Program
         }
     }
 
-    private static TestableCPHInline CreateSut(string updateDir, bool disableAutoUpdate = true)
+    private static TestableCPHInline CreateSut(string baseDir, bool disableAutoUpdate = true)
     {
         var sut = new TestableCPHInline();
-        sut.MockUpdateDir = updateDir;
+        sut.MockBaseDir = baseDir;
         if (disableAutoUpdate)
         {
             sut.CPH.Globals["STRREPLACE_strReplaceCheckForUpdates"] = "false";
@@ -173,9 +184,8 @@ public class Program
     public static int Main()
     {
         string tempDir = Path.Combine(Path.GetTempPath(), "sbot_stringreplace_tests_" + Guid.NewGuid().ToString("N"));
-        string updateDir = Path.Combine(tempDir, "StringReplace_Updates");
+        string updateDir = tempDir; // baseDir passed to CreateSut
         Directory.CreateDirectory(tempDir);
-        Directory.CreateDirectory(updateDir);
 
         try
         {
@@ -549,12 +559,12 @@ public class Program
 
                 AssertEqual(1, sut.RequestedDownloadUrls.Count);
                 AssertTrue(sut.RequestedDownloadUrls[0].EndsWith("/v1.2.0/update.sb"), "Default should request update.sb");
-                string expectedFile = Path.Combine(updateDir, "update_v1.2.0.sb");
-                AssertTrue(File.Exists(expectedFile), "update_v1.2.0.sb should be written");
+                string expectedFile = Path.Combine(sut.TestGetUpdateVersionDirectory("1.2.0"), "update.sb");
+                AssertTrue(File.Exists(expectedFile), "plugins/sbot_stringreplace/updates/version/1.2.0/update.sb should be written");
                 AssertEqual(validPayload, File.ReadAllText(expectedFile, Encoding.ASCII));
                 AssertEqual(validPayload, sut.LastClipboardText);
                 AssertEqual(1, sut.CPH.SentMessages.Count);
-                AssertTrue(sut.CPH.SentMessages[0].Contains("update_v1.2.0.sb"), "Chat message should show filename");
+                AssertTrue(sut.CPH.SentMessages[0].Contains("update.sb"), "Chat message should show filename");
                 AssertTrue(!sut.CPH.SentMessages[0].Contains(tempDir), "Chat message must NOT leak full absolute path");
             });
 
@@ -572,7 +582,7 @@ public class Program
                 AssertEqual(2, sut.RequestedDownloadUrls.Count);
                 AssertTrue(sut.RequestedDownloadUrls[0].EndsWith("/update.sb"), "First tries update.sb");
                 AssertTrue(sut.RequestedDownloadUrls[1].EndsWith("/import.sb"), "Falls back to import.sb");
-                AssertTrue(File.Exists(Path.Combine(updateDir, "import_v1.3.0.sb")), "import_v1.3.0.sb should be saved");
+                AssertTrue(File.Exists(Path.Combine(sut.TestGetUpdateVersionDirectory("1.3.0"), "import.sb")), "plugins/sbot_stringreplace/updates/version/1.3.0/import.sb should be saved");
                 AssertTrue(sut.CPH.SentMessages[0].Contains("Inhalt kopieren"), "Clipboard failure should use FileOnly message");
             });
 
@@ -589,7 +599,7 @@ public class Program
 
                 AssertEqual(1, sut.RequestedDownloadUrls.Count);
                 AssertTrue(sut.RequestedDownloadUrls[0].EndsWith("/v1.0.0/import.sb"), "'full' flag must request import.sb directly");
-                AssertTrue(File.Exists(Path.Combine(updateDir, "import_v1.0.0.sb")), "import_v1.0.0.sb should be written");
+                AssertTrue(File.Exists(Path.Combine(sut.TestGetUpdateVersionDirectory("1.0.0"), "import.sb")), "plugins/sbot_stringreplace/updates/version/1.0.0/import.sb should be written");
             });
 
             RunTest("DownloadUpdate rejects malicious tag_name and invalid SBAE payloads", () =>
@@ -606,7 +616,7 @@ public class Program
                 badPayload.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v9.9.9\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v9.9.9\"}";
                 badPayload.MockDownloadImport = (u, t) => "NOT_A_VALID_SBAE_STRING";
                 badPayload.DownloadUpdate();
-                AssertTrue(!File.Exists(Path.Combine(updateDir, "update_v9.9.9.sb")), "Invalid payload must NOT be written to disk");
+                AssertTrue(!File.Exists(Path.Combine(badPayload.TestGetUpdateVersionDirectory("9.9.9"), "update.sb")), "Invalid payload must NOT be written to disk");
                 AssertTrue(badPayload.CPH.SentMessages[0].Contains("fehlgeschlagen"), "Failure message expected for bad payload");
             });
 
@@ -620,7 +630,52 @@ public class Program
                 sut.MockDownloadImport = (u, t) => validPayload;
 
                 sut.CheckUpdateManual();
-                AssertTrue(File.Exists(Path.Combine(updateDir, "update_v1.4.0.sb")), "!strReplaceUpdate get should download update.sb");
+                AssertTrue(File.Exists(Path.Combine(sut.TestGetUpdateVersionDirectory("1.4.0"), "update.sb")), "!strReplaceUpdate get should download update.sb");
+            });
+
+            RunTest("Unified plugin directory: default/relative replacements.txt, readme.lnk/readme.url fallback & data/github_token.txt", () =>
+            {
+                // 1. Default replacements.txt + readme.url fallback when shortcut fails
+                string isoBase1 = Path.Combine(tempDir, "iso_default_" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(isoBase1);
+                var sut1 = CreateSut(isoBase1);
+                sut1.MockCreateReadmeShortcut = (root, url) => false;
+                sut1.CPH.Args["inputText"] = "Hallo über badword";
+                sut1.Execute();
+
+                string expectedDefaultRepl = Path.Combine(sut1.TestGetDataDirectory(), "replacements.txt");
+                AssertTrue(expectedDefaultRepl.Replace('\\', '/').EndsWith("/plugins/sbot_stringreplace/data/replacements.txt"), "Default replacements.txt must live under plugins/sbot_stringreplace/data/");
+                AssertTrue(File.Exists(expectedDefaultRepl), "Default replacements.txt should be auto-created in data dir");
+                AssertEqual("Hallo ueber ***", (string)sut1.CPH.Args["cleanedText"]);
+
+                string urlFallbackPath = Path.Combine(sut1.TestGetPluginRootDirectory(), "readme.url");
+                AssertTrue(File.Exists(urlFallbackPath), "readme.url fallback must be created when shortcut fails");
+                AssertTrue(File.ReadAllText(urlFallbackPath, Encoding.UTF8).Contains("URL=https://github.com/neoshadow02/sbot_stringreplace"), "readme.url must point to GitHub repo");
+
+                // 2. Relative strReplaceDefaultFilePath resolved against BaseDirectory + readme.lnk success
+                string isoBase2 = Path.Combine(tempDir, "iso_rel_" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(isoBase2);
+                var sut2 = CreateSut(isoBase2);
+                string capturedUrl = null;
+                sut2.MockCreateReadmeShortcut = (root, url) =>
+                {
+                    capturedUrl = url;
+                    File.WriteAllText(Path.Combine(root, "readme.lnk"), "MOCK_LNK");
+                    return true;
+                };
+                sut2.CPH.Args["strReplaceDefaultFilePath"] = @"plugins\sbot_stringreplace\data\custom_repl.txt";
+                sut2.CPH.Args["inputText"] = "Test :smile:";
+                sut2.Execute();
+
+                string expectedRelRepl = Path.Combine(sut2.TestGetDataDirectory(), "custom_repl.txt");
+                AssertTrue(File.Exists(expectedRelRepl), "Relative strReplaceDefaultFilePath should resolve against BaseDirectory");
+                AssertEqual("https://github.com/neoshadow02/sbot_stringreplace", capturedUrl);
+                AssertTrue(File.Exists(Path.Combine(sut2.TestGetPluginRootDirectory(), "readme.lnk")), "readme.lnk must exist");
+                AssertTrue(!File.Exists(Path.Combine(sut2.TestGetPluginRootDirectory(), "readme.url")), "readme.url must not be created when readme.lnk succeeds");
+
+                // 3. GitHub token loaded from plugins/sbot_stringreplace/data/github_token.txt
+                File.WriteAllText(Path.Combine(sut2.TestGetDataDirectory(), "github_token.txt"), "ghp_strreplace_999\r\n");
+                AssertEqual("ghp_strreplace_999", sut2.TestGetOptionalGitHubToken(), "GitHub token must be read from plugins/sbot_stringreplace/data/github_token.txt");
             });
 
             RunTest("Real repo import.sb and update.sb pass CPHInline SBAE/GZip/JSON integrity validation", () =>
@@ -647,7 +702,7 @@ public class Program
                 sutUpdate.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.0.0\"}";
                 sutUpdate.MockDownloadImport = (u, t) => realUpdateSb;
                 sutUpdate.DownloadUpdate();
-                AssertTrue(File.Exists(Path.Combine(updateDir, "update_v1.0.0.sb")), "Real update.sb should pass validation and be saved");
+                AssertTrue(File.Exists(Path.Combine(sutUpdate.TestGetUpdateVersionDirectory("1.0.0"), "update.sb")), "Real update.sb should pass validation and be saved");
 
                 var sutFull = CreateSut(updateDir, disableAutoUpdate: false);
                 sutFull.CPH.Args["isBroadcaster"] = true;
@@ -655,7 +710,7 @@ public class Program
                 sutFull.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.0.0\"}";
                 sutFull.MockDownloadImport = (u, t) => realImportSb;
                 sutFull.DownloadUpdate();
-                AssertTrue(File.Exists(Path.Combine(updateDir, "import_v1.0.0.sb")), "Real import.sb should pass validation and be saved");
+                AssertTrue(File.Exists(Path.Combine(sutFull.TestGetUpdateVersionDirectory("1.0.0"), "import.sb")), "Real import.sb should pass validation and be saved");
             });
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");

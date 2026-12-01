@@ -60,7 +60,6 @@ obj/
 .vs/
 *.user
 
-# Local GitHub token & downloaded updates (never commit secrets!)
+# Local GitHub token & plugin runtime folder (never commit secrets!)
+plugins/
 github_token.txt
-*_Updates/github_token.txt
-StringReplace_Updates/

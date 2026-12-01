@@ -242,7 +242,7 @@ def build_export_objects(main_cs_bytes: bytes, version: str):
             make_set_arg("strReplaceUpdateNotifyChat", True, stable_guid("sa:cfg-notify-chat"), 2),
             make_set_arg(
                 "strReplaceDefaultFilePath",
-                r"C:\StreamerBot\replacements.txt",
+                r"plugins\sbot_stringreplace\data\replacements.txt",
                 stable_guid("sa:cfg-default-path"),
                 3,
             ),
@@ -403,12 +403,12 @@ def build_export_objects(main_cs_bytes: bytes, version: str):
         triggers=[],
         sub_actions=[
             make_comment(
-                "Enter a complete Filepath. If the file does not exist, it will create a new file with examples.",
+                "Enter a relative (to Streamer.bot) or absolute Filepath. If the file does not exist, it will create a new file with examples.",
                 "#FF8080",
                 "f54dd74f-435c-4a69-9eb4-19a7a6fde553",
                 0,
             ),
-            make_set_arg("filePath", r"C:\StreamerBot\replacements.txt", "3e9aecc9-b332-474d-b353-a6bc28e4a990", 1),
+            make_set_arg("filePath", r"plugins\sbot_stringreplace\data\replacements.txt", "3e9aecc9-b332-474d-b353-a6bc28e4a990", 1),
             make_comment(
                 "Only needs to be true to force a cache reload",
                 "#FF8080",

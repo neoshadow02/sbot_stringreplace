@@ -17,14 +17,20 @@ public class CPHInline
     private const string ScriptVersion = "1.0.0";
     private const string GitHubRepoOwner = "neoshadow02";
     private const string GitHubRepoName = "sbot_stringreplace";
+    private const string GitHubRepoUrl = "https://github.com/" + GitHubRepoOwner + "/" + GitHubRepoName;
     private const string GitHubLatestReleaseUrl = "https://api.github.com/repos/" + GitHubRepoOwner + "/" + GitHubRepoName + "/releases/latest";
     private const string GitHubReleasesFallbackUrl = "https://github.com/" + GitHubRepoOwner + "/" + GitHubRepoName + "/releases/latest";
     private const string GitHubReleaseUrlPrefix = "https://github.com/" + GitHubRepoOwner + "/" + GitHubRepoName + "/";
     private const string GitHubRawFileUrlTemplate = "https://raw.githubusercontent.com/" + GitHubRepoOwner + "/" + GitHubRepoName + "/{0}/{1}";
-    private const string UpdateDownloadFolderName = "StringReplace_Updates";
+    private const string PluginsRootFolderName = "plugins";
+    private const string PluginUpdatesFolderName = "updates";
+    private const string PluginUpdatesVersionFolderName = "version";
+    private const string PluginDataFolderName = "data";
+    private const string PluginReadmeLinkFileName = "readme.lnk";
+    private const string PluginReadmeUrlFallbackFileName = "readme.url";
+    private const string DefaultReplacementsFileName = "replacements.txt";
     private const string GitHubTokenFileName = "github_token.txt";
     private const string GitHubTokenEnvVar = "SBOT_STRINGREPLACE_GITHUB_TOKEN";
-    private const string DefaultReplacementsFilePath = @"C:\StreamerBot\replacements.txt";
     private const string LogTag = "[StringReplace]";
 
     private const int UpdateCheckIntervalHours = 24;
@@ -183,6 +189,7 @@ public class CPHInline
     {
         try
         {
+            EnsurePluginDirectoryAndReadmeLink();
             string lang = GetLanguage();
             SyncSettingsFromArgs(lang);
             if (!IsConfigBoolTrue("strReplaceCheckForUpdates", VarCheckForUpdates, true))
@@ -264,25 +271,37 @@ public class CPHInline
     // =========================================================================
     private string ResolveFilePath()
     {
+        EnsurePluginDirectoryAndReadmeLink();
+
         if (CPH.TryGetArg("filePath", out string filePath) && !string.IsNullOrWhiteSpace(filePath))
         {
-            return filePath.Trim();
+            return ResolveConfiguredPath(filePath);
         }
 
         string argDefault = GetArgString("strReplaceDefaultFilePath");
         if (!string.IsNullOrWhiteSpace(argDefault))
         {
             SetVar(VarDefaultFilePath, argDefault);
-            return argDefault;
+            return ResolveConfiguredPath(argDefault);
         }
 
         string savedDefault = GetGlobalStringRaw(VarDefaultFilePath);
         if (!string.IsNullOrWhiteSpace(savedDefault))
         {
-            return savedDefault.Trim();
+            return ResolveConfiguredPath(savedDefault);
         }
 
-        return DefaultReplacementsFilePath;
+        return Path.Combine(GetDataDirectory(), DefaultReplacementsFileName);
+    }
+
+    private string ResolveConfiguredPath(string rawPath)
+    {
+        string trimmed = rawPath.Trim();
+        if (Path.IsPathRooted(trimmed))
+            return trimmed;
+
+        string normalized = trimmed.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
+        return Path.GetFullPath(Path.Combine(GetBaseDirectory(), normalized));
     }
 
     private string ApplyReplacement(string input, string target, string replacement)
@@ -563,17 +582,32 @@ public class CPHInline
                 return;
             }
 
-            string outputDir = Path.GetFullPath(GetUpdateOutputDirectory());
-            Directory.CreateDirectory(outputDir);
-            string filePrefix = targetFileKind == "update" ? "update_v" : "import_v";
-            string filePath = Path.GetFullPath(Path.Combine(outputDir, filePrefix + cleanLatest + ".sb"));
+            EnsurePluginDirectoryAndReadmeLink();
 
-            string expectedPrefix = outputDir.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal)
-                ? outputDir
-                : outputDir + Path.DirectorySeparatorChar;
+            string updatesBaseDir = Path.GetFullPath(GetUpdateOutputDirectory());
+            string versionDir = Path.GetFullPath(GetUpdateVersionDirectory(cleanLatest));
+            string updatesBasePrefix = updatesBaseDir.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal)
+                ? updatesBaseDir
+                : updatesBaseDir + Path.DirectorySeparatorChar;
+            if (!versionDir.StartsWith(updatesBasePrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                CPH.LogError($"{LogTag} Update download aborted: resolved version directory escaped updates directory.");
+                SafeSendMessage(Msg("strReplaceMsgUpdateDownloadFailed", lang)
+                    .Replace("%latestVersion%", cleanLatest)
+                    .Replace("%currentVersion%", ScriptVersion));
+                return;
+            }
+
+            Directory.CreateDirectory(versionDir);
+            string fileName = targetFileKind == "update" ? "update.sb" : "import.sb";
+            string filePath = Path.GetFullPath(Path.Combine(versionDir, fileName));
+
+            string expectedPrefix = versionDir.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal)
+                ? versionDir
+                : versionDir + Path.DirectorySeparatorChar;
             if (!filePath.StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase))
             {
-                CPH.LogError($"{LogTag} Update download aborted: resolved path escaped output directory.");
+                CPH.LogError($"{LogTag} Update download aborted: resolved path escaped version directory.");
                 SafeSendMessage(Msg("strReplaceMsgUpdateDownloadFailed", lang)
                     .Replace("%latestVersion%", cleanLatest)
                     .Replace("%currentVersion%", ScriptVersion));
@@ -705,33 +739,130 @@ public class CPHInline
         return HttpGetBounded(rawUrl, "raw.githubusercontent.com", "text/plain", timeoutMs, MaxImportDownloadBytes);
     }
 
-    protected virtual string GetUpdateOutputDirectory()
+    protected virtual string GetBaseDirectory()
     {
-        return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, UpdateDownloadFolderName);
+        return AppDomain.CurrentDomain.BaseDirectory;
     }
 
-    protected virtual string ReadOptionalGitHubToken()
+    protected virtual string GetPluginRootDirectory()
+    {
+        return Path.Combine(Path.Combine(GetBaseDirectory(), PluginsRootFolderName), GitHubRepoName);
+    }
+
+    protected virtual string GetUpdateOutputDirectory()
+    {
+        return Path.Combine(GetPluginRootDirectory(), PluginUpdatesFolderName);
+    }
+
+    protected virtual string GetUpdateVersionDirectory(string cleanVersion)
+    {
+        return Path.Combine(Path.Combine(GetUpdateOutputDirectory(), PluginUpdatesVersionFolderName), cleanVersion);
+    }
+
+    protected virtual string GetDataDirectory()
+    {
+        return Path.Combine(GetPluginRootDirectory(), PluginDataFolderName);
+    }
+
+    private void EnsurePluginDirectoryAndReadmeLink()
     {
         try
         {
-            string envToken = Environment.GetEnvironmentVariable(GitHubTokenEnvVar);
-            if (!string.IsNullOrWhiteSpace(envToken))
-                return envToken.Trim();
+            string pluginRoot = Path.GetFullPath(GetPluginRootDirectory());
+            Directory.CreateDirectory(pluginRoot);
 
-            string outputDir = Path.GetFullPath(GetUpdateOutputDirectory());
-            string tokenFile = Path.Combine(outputDir, GitHubTokenFileName);
-            if (File.Exists(tokenFile))
+            string lnkPath = Path.Combine(pluginRoot, PluginReadmeLinkFileName);
+            if (File.Exists(lnkPath))
+                return;
+
+            if (TryCreatePluginReadmeShortcut(pluginRoot, GitHubRepoUrl))
+                return;
+
+            string urlFallbackPath = Path.Combine(pluginRoot, PluginReadmeUrlFallbackFileName);
+            if (!File.Exists(urlFallbackPath))
             {
-                string fileToken = File.ReadAllText(tokenFile, Encoding.UTF8).Trim();
-                if (!string.IsNullOrWhiteSpace(fileToken))
-                    return fileToken;
+                string content = "[InternetShortcut]\r\nURL=" + GitHubRepoUrl + "\r\n";
+                File.WriteAllText(urlFallbackPath, content, new UTF8Encoding(false));
             }
         }
         catch (Exception ex)
         {
-            CPH.LogWarn($"{LogTag} Optional GitHub token could not be read: {SanitizeLogText(ex.Message)}");
+            CPH.LogWarn($"{LogTag} Could not create plugin readme link: {SanitizeLogText(ex.Message)}");
         }
-        return null;
+    }
+
+    protected virtual bool TryCreatePluginReadmeShortcut(string pluginRoot, string repoUrl)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(pluginRoot) || string.IsNullOrWhiteSpace(repoUrl))
+                return false;
+            if (!repoUrl.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            string lnkPath = Path.Combine(pluginRoot, PluginReadmeLinkFileName);
+            string systemDir = Environment.GetFolderPath(Environment.SpecialFolder.System);
+            if (string.IsNullOrEmpty(systemDir))
+                return false;
+
+            string psPath = Path.Combine(Path.Combine(Path.Combine(systemDir, "WindowsPowerShell"), "v1.0"), "powershell.exe");
+            if (!File.Exists(psPath))
+                return false;
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = psPath,
+                Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"$w = New-Object -ComObject WScript.Shell; $s = $w.CreateShortcut($env:SBOT_LNK_PATH); $s.TargetPath = Join-Path $env:SystemRoot 'explorer.exe'; $s.Arguments = $env:SBOT_LNK_URL; $s.Description = $env:SBOT_LNK_URL; $s.Save()\"",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            startInfo.EnvironmentVariables["SBOT_LNK_PATH"] = lnkPath;
+            startInfo.EnvironmentVariables["SBOT_LNK_URL"] = repoUrl;
+
+            using (var process = Process.Start(startInfo))
+            {
+                if (process == null)
+                    return false;
+                if (!process.WaitForExit(3000))
+                {
+                    try { process.Kill(); } catch { }
+                    return false;
+                }
+                return process.ExitCode == 0 && File.Exists(lnkPath);
+            }
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    protected virtual string GetOptionalGitHubToken()
+    {
+        try
+        {
+            string dataDir = GetDataDirectory();
+            if (!string.IsNullOrEmpty(dataDir))
+            {
+                string tokenPath = Path.Combine(dataDir, GitHubTokenFileName);
+                if (File.Exists(tokenPath))
+                {
+                    string cleaned = StripControlChars(File.ReadAllText(tokenPath, Encoding.UTF8)).Trim();
+                    if (!string.IsNullOrEmpty(cleaned)) return cleaned;
+                }
+            }
+        }
+        catch { }
+
+        try
+        {
+            string envToken = Environment.GetEnvironmentVariable(GitHubTokenEnvVar);
+            string cleaned = StripControlChars(envToken).Trim();
+            if (!string.IsNullOrEmpty(cleaned)) return cleaned;
+        }
+        catch { }
+
+        return "";
     }
 
     protected virtual bool TryCopyToClipboard(string text)
@@ -797,7 +928,7 @@ public class CPHInline
             if (string.Equals(parsedUri.Host, "api.github.com", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(parsedUri.Host, "raw.githubusercontent.com", StringComparison.OrdinalIgnoreCase))
             {
-                string token = ReadOptionalGitHubToken();
+                string token = GetOptionalGitHubToken();
                 if (!string.IsNullOrEmpty(token))
                 {
                     request.Headers["Authorization"] = "Bearer " + token;
@@ -825,8 +956,35 @@ public class CPHInline
         catch (Exception ex)
         {
             CPH.LogWarn($"{LogTag} HTTP GET failed for '{expectedHost}': {SanitizeLogText(ex.Message)}");
+            LogGitHubTokenHint(ex);
             return null;
         }
+    }
+
+    private void LogGitHubTokenHint(Exception ex)
+    {
+        try
+        {
+            var webEx = ex as WebException;
+            var httpResp = webEx != null ? webEx.Response as HttpWebResponse : null;
+            if (httpResp == null) return;
+
+            int code = (int)httpResp.StatusCode;
+            if (code != 404 && code != 401 && code != 403) return;
+
+            string tokenPath = Path.Combine(GetDataDirectory(), GitHubTokenFileName);
+            if (string.IsNullOrEmpty(GetOptionalGitHubToken()))
+            {
+                CPH.LogWarn($"{LogTag} HINT: HTTP {code} from GitHub. If the repository '{GitHubRepoOwner}/{GitHubRepoName}' is PRIVATE, a GitHub token is required. " +
+                    $"Create the file '{SanitizeLogText(tokenPath)}' (1 line: Fine-Grained PAT with 'Contents: Read-only' for this repo) " +
+                    $"or set the environment variable '{GitHubTokenEnvVar}' and restart Streamer.bot.");
+            }
+            else
+            {
+                CPH.LogWarn($"{LogTag} HINT: HTTP {code} from GitHub although a token was found. Check that the token is valid, not expired, and has 'Contents: Read-only' access to '{GitHubRepoOwner}/{GitHubRepoName}'.");
+            }
+        }
+        catch { }
     }
 
     private string ReadStreamBoundedUtf8(Stream stream, int maxBytes)
@@ -992,7 +1150,7 @@ public class CPHInline
         }
         catch
         {
-            return isDirectory ? ".\\" + UpdateDownloadFolderName + "\\" : "update.sb";
+            return isDirectory ? ".\\" + PluginsRootFolderName + "\\" + GitHubRepoName + "\\" : "update.sb";
         }
     }
 
