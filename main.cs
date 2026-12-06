@@ -3526,56 +3526,84 @@ public class CPHInline
       </ScrollViewer>
 
       <!-- TAB 4: SYSTEM & STATUS -->
-      <ScrollViewer x:Name=""PanelSystem"" VerticalScrollBarVisibility=""Auto"" Visibility=""Collapsed"">
-        <StackPanel>
-          <Border Style=""{StaticResource CardStyle}"">
-            <StackPanel>
-              <DockPanel Margin=""0,0,0,12"">
-                <Border x:Name=""BdLiveBadge"" DockPanel.Dock=""Right"" Background=""#142B20"" BorderBrush=""#22C55E"" BorderThickness=""1"" CornerRadius=""12"" Padding=""10,4"">
-                  <StackPanel Orientation=""Horizontal"" VerticalAlignment=""Center"">
-                    <Ellipse x:Name=""DotLiveBadge"" Width=""8"" Height=""8"" Fill=""#4ADE80"" Margin=""0,0,6,0""/>
-                    <TextBlock x:Name=""TxtLiveBadge"" Text=""BEREIT"" FontSize=""11"" FontWeight=""Bold"" Foreground=""#4ADE80""/>
-                  </StackPanel>
+      <ScrollViewer x:Name=""PanelSystem"" VerticalScrollBarVisibility=""Auto"" HorizontalScrollBarVisibility=""Disabled"" Visibility=""Collapsed"">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width=""*""/>
+            <ColumnDefinition Width=""16""/>
+            <ColumnDefinition Width=""*""/>
+          </Grid.ColumnDefinitions>
+
+          <Border Grid.Column=""0"" Style=""{StaticResource CardStyle}"" Margin=""0"">
+            <DockPanel LastChildFill=""False"">
+              <StackPanel DockPanel.Dock=""Top"">
+                <DockPanel Margin=""0,0,0,8"">
+                  <Border x:Name=""BdLiveBadge"" DockPanel.Dock=""Right"" Background=""#142B20"" BorderBrush=""#22C55E"" BorderThickness=""1"" CornerRadius=""12"" Padding=""10,4"">
+                    <StackPanel Orientation=""Horizontal"" VerticalAlignment=""Center"">
+                      <Ellipse x:Name=""DotLiveBadge"" Width=""8"" Height=""8"" Fill=""#4ADE80"" Margin=""0,0,6,0""/>
+                      <TextBlock x:Name=""TxtLiveBadge"" Text=""BEREIT"" FontSize=""11"" FontWeight=""Bold"" Foreground=""#4ADE80""/>
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Text=""📊 LIVE-STATUS (1s AUTO-REFRESH)"" Style=""{StaticResource SectionTitle}"" Margin=""0"" VerticalAlignment=""Center""/>
+                </DockPanel>
+                <Border Height=""1"" Background=""#30303E"" Margin=""0,0,0,12""/>
+
+                <Border Background=""#17171E"" BorderBrush=""#3E3E54"" BorderThickness=""1"" CornerRadius=""6"" Padding=""12,10"">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width=""145""/>
+                      <ColumnDefinition Width=""*""/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height=""Auto""/>
+                      <RowDefinition Height=""Auto""/>
+                      <RowDefinition Height=""Auto""/>
+                      <RowDefinition Height=""Auto""/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row=""0"" Grid.Column=""0"" Text=""Geladene Regeln:"" Foreground=""#9A9AB0"" Margin=""0,0,0,6""/>
+                    <TextBlock Grid.Row=""0"" Grid.Column=""1"" x:Name=""TxtSysRulesCount"" Text=""0"" FontWeight=""SemiBold"" Margin=""0,0,0,6""/>
+                    <TextBlock Grid.Row=""1"" Grid.Column=""0"" Text=""Letzter Cache-Load:"" Foreground=""#9A9AB0"" Margin=""0,0,0,6""/>
+                    <TextBlock Grid.Row=""1"" Grid.Column=""1"" x:Name=""TxtSysCacheTime"" Text=""-"" Margin=""0,0,0,6""/>
+                    <TextBlock Grid.Row=""2"" Grid.Column=""0"" Text=""Aktive Regeldatei:"" Foreground=""#9A9AB0"" Margin=""0,0,0,6""/>
+                    <TextBlock Grid.Row=""2"" Grid.Column=""1"" x:Name=""TxtSysActiveFile"" Text=""-"" TextWrapping=""Wrap"" Margin=""0,0,0,6""/>
+                    <TextBlock Grid.Row=""3"" Grid.Column=""0"" Text=""Settings-Datei:"" Foreground=""#9A9AB0""/>
+                    <TextBlock Grid.Row=""3"" Grid.Column=""1"" x:Name=""TxtSysSettingsPath"" Text=""-"" TextWrapping=""Wrap""/>
+                  </Grid>
                 </Border>
-                <TextBlock Text=""📊 LIVE-STATUS (1s AUTO-REFRESH)"" Style=""{StaticResource SectionTitle}"" Margin=""0"" VerticalAlignment=""Center""/>
-              </DockPanel>
+              </StackPanel>
 
-              <Grid>
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width=""180""/>
-                  <ColumnDefinition Width=""*""/>
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                  <RowDefinition Height=""Auto""/>
-                  <RowDefinition Height=""Auto""/>
-                  <RowDefinition Height=""Auto""/>
-                  <RowDefinition Height=""Auto""/>
-                </Grid.RowDefinitions>
-                <TextBlock Grid.Row=""0"" Grid.Column=""0"" Text=""Geladene Regeln:"" Foreground=""#9A9AB0"" Margin=""0,0,0,6""/>
-                <TextBlock Grid.Row=""0"" Grid.Column=""1"" x:Name=""TxtSysRulesCount"" Text=""0"" FontWeight=""SemiBold"" Margin=""0,0,0,6""/>
-                <TextBlock Grid.Row=""1"" Grid.Column=""0"" Text=""Letzter Cache-Load:"" Foreground=""#9A9AB0"" Margin=""0,0,0,6""/>
-                <TextBlock Grid.Row=""1"" Grid.Column=""1"" x:Name=""TxtSysCacheTime"" Text=""-"" Margin=""0,0,0,6""/>
-                <TextBlock Grid.Row=""2"" Grid.Column=""0"" Text=""Aktive Regeldatei:"" Foreground=""#9A9AB0"" Margin=""0,0,0,6""/>
-                <TextBlock Grid.Row=""2"" Grid.Column=""1"" x:Name=""TxtSysActiveFile"" Text=""-"" TextWrapping=""Wrap"" Margin=""0,0,0,6""/>
-                <TextBlock Grid.Row=""3"" Grid.Column=""0"" Text=""Settings-Datei:"" Foreground=""#9A9AB0""/>
-                <TextBlock Grid.Row=""3"" Grid.Column=""1"" x:Name=""TxtSysSettingsPath"" Text=""-"" TextWrapping=""Wrap""/>
-              </Grid>
-            </StackPanel>
+              <TextBlock DockPanel.Dock=""Bottom"" Text=""Hinweis: Änderungen werden nach Klick auf „Speichern“ sofort von allen laufenden Actions übernommen."" Foreground=""#9A9AB0"" FontSize=""11"" TextWrapping=""Wrap""/>
+            </DockPanel>
           </Border>
 
-          <Border Style=""{StaticResource CardStyle}"">
-            <StackPanel>
-              <TextBlock Text=""🛠️ ORDNER, DEBUG &amp; MIGRATION"" Style=""{StaticResource SectionTitle}""/>
-              <CheckBox x:Name=""ChkDebugMode"" Content=""Erweitertes Debug-Logging im Streamer.bot-Log aktivieren"" Margin=""0,0,0,12""/>
-              <WrapPanel>
-                <Button x:Name=""BtnOpenPluginDir"" Content=""📂 Plugin-Ordner"" Style=""{StaticResource DarkButton}"" Margin=""0,0,8,8""/>
-                <Button x:Name=""BtnOpenDataDir"" Content=""📁 Data-Ordner"" Style=""{StaticResource DarkButton}"" Margin=""0,0,8,8""/>
-                <Button x:Name=""BtnOpenBackupsDir"" Content=""🗂️ Backups-Ordner"" Style=""{StaticResource DarkButton}"" Margin=""0,0,8,8""/>
-                <Button x:Name=""BtnMigrateLegacy"" Content=""🔄 Legacy-GlobalVars migrieren"" Style=""{StaticResource AmberButton}"" Margin=""0,0,8,8""/>
-              </WrapPanel>
-            </StackPanel>
+          <Border Grid.Column=""2"" Style=""{StaticResource CardStyle}"" Margin=""0"">
+            <DockPanel LastChildFill=""False"">
+              <StackPanel DockPanel.Dock=""Top"">
+                <TextBlock Text=""🛠️ DIAGNOSE, DEBUG &amp; ABLAGE"" Style=""{StaticResource SectionTitle}""/>
+                <Border Height=""1"" Background=""#30303E"" Margin=""0,0,0,12""/>
+
+                <CheckBox x:Name=""ChkDebugMode"" Content=""Erweitertes Debug-Logging im Streamer.bot-Log aktivieren"" Margin=""0,0,0,14""/>
+
+                <Border Background=""#17171E"" BorderBrush=""#3E3E54"" BorderThickness=""1"" CornerRadius=""6"" Padding=""12,10"" Margin=""0,0,0,14"">
+                  <TextBlock Text=""💾 Einheitliche Plugin-Ablagestruktur:&#10;• settings.json: plugins\sbot_stringreplace\data\settings.json&#10;• Auto-Backups: plugins\sbot_stringreplace\data\backups\ (letzte 10)&#10;• GitHub Token: plugins\sbot_stringreplace\data\github_token.txt&#10;• Updates: plugins\sbot_stringreplace\updates\&lt;ver|dev-sha&gt;\"" Foreground=""#9A9AB0"" FontSize=""11"" TextWrapping=""Wrap"" LineHeight=""18""/>
+                </Border>
+              </StackPanel>
+
+              <StackPanel DockPanel.Dock=""Bottom"">
+                <Grid Margin=""0,0,0,8"">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width=""*""/> <ColumnDefinition Width=""10""/> <ColumnDefinition Width=""*""/></Grid.ColumnDefinitions>
+                  <Button x:Name=""BtnOpenPluginDir"" Grid.Column=""0"" Content=""📂 Plugin-Ordner"" Style=""{StaticResource DarkButton}""/>
+                  <Button x:Name=""BtnOpenDataDir"" Grid.Column=""2"" Content=""📁 Data-Ordner"" Style=""{StaticResource DarkButton}""/>
+                </Grid>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width=""*""/> <ColumnDefinition Width=""10""/> <ColumnDefinition Width=""*""/></Grid.ColumnDefinitions>
+                  <Button x:Name=""BtnOpenBackupsDir"" Grid.Column=""0"" Content=""🗂️ Backups-Ordner"" Style=""{StaticResource DarkButton}""/>
+                  <Button x:Name=""BtnMigrateLegacy"" Grid.Column=""2"" Content=""📋 Legacy-Migration"" Style=""{StaticResource AmberButton}""/>
+                </Grid>
+              </StackPanel>
+            </DockPanel>
           </Border>
-        </StackPanel>
+        </Grid>
       </ScrollViewer>
 
       <!-- TAB 5: CHANGELOG -->
