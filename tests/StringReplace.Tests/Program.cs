@@ -38,6 +38,9 @@ public class MockCph
         return default(T);
     }
 
+    public void UnsetGlobalVar(string varName, bool persisted = true) { if (varName != null) Args.Remove(varName); }
+
+
     public void SetGlobalVar(string varName, object value, bool persisted = true)
     {
         Globals[varName] = value;

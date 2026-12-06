@@ -136,6 +136,7 @@ namespace System.Windows
     {
         public Visibility Visibility { get; set; }
         public bool IsEnabled { get; set; } = true;
+        public double Opacity { get; set; } = 1.0;
         public Thickness Margin { get; set; }
         public VerticalAlignment VerticalAlignment { get; set; }
         public HorizontalAlignment HorizontalAlignment { get; set; }

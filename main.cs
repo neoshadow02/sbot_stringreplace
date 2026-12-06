@@ -2296,7 +2296,7 @@ public class CPHInline
             var navSystem = (RadioButton)win.FindName("NavSystem");
             var navChangelog = (RadioButton)win.FindName("NavChangelog");
 
-            var panelRules = (ScrollViewer)win.FindName("PanelRules");
+            var panelRules = (UIElement)win.FindName("PanelRules");
             var panelLang = (ScrollViewer)win.FindName("PanelLang");
             var panelUpdate = (ScrollViewer)win.FindName("PanelUpdate");
             var panelSystem = (ScrollViewer)win.FindName("PanelSystem");
@@ -2371,6 +2371,241 @@ public class CPHInline
             {
                 txtFooterStatus.Text = msg;
                 try { txtFooterStatus.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hexColor)); } catch { }
+            };
+
+            // Tab 1 Sub-Navigation (Allgemein / Erweitert - Live-Variablen-Editor)
+            var tab1SubBtns = new Button[]
+            {
+                (Button)win.FindName("Tab1SubBtn0"),
+                (Button)win.FindName("Tab1SubBtn1")
+            };
+            var tab1SubPanels = new UIElement[]
+            {
+                (UIElement)win.FindName("Tab1SubPanel0"),
+                (UIElement)win.FindName("Tab1SubPanel1")
+            };
+
+            var cmbVarCat = (ComboBox)win.FindName("CmbVarCat");
+            var txtVarSearch = (TextBox)win.FindName("TxtVarSearch");
+            var btnVarReload = (Button)win.FindName("BtnVarReload");
+            var listPluginVars = (ListBox)win.FindName("ListPluginVars");
+            var txtVarSelKey = (TextBlock)win.FindName("TxtVarSelKey");
+            var txtVarSelDesc = (TextBlock)win.FindName("TxtVarSelDesc");
+            var pnlVarEditInt = (StackPanel)win.FindName("PnlVarEditInt");
+            var txtVarIntVal = (TextBox)win.FindName("TxtVarIntVal");
+            var btnVarMinus10 = (Button)win.FindName("BtnVarMinus10");
+            var btnVarMinus1 = (Button)win.FindName("BtnVarMinus1");
+            var btnVarPlus1 = (Button)win.FindName("BtnVarPlus1");
+            var btnVarPlus10 = (Button)win.FindName("BtnVarPlus10");
+            var btnVarZero = (Button)win.FindName("BtnVarZero");
+            var pnlVarEditBool = (StackPanel)win.FindName("PnlVarEditBool");
+            var btnVarBoolTrue = (Button)win.FindName("BtnVarBoolTrue");
+            var btnVarBoolFalse = (Button)win.FindName("BtnVarBoolFalse");
+            var pnlVarEditStr = (StackPanel)win.FindName("PnlVarEditStr");
+            var txtVarStrVal = (TextBox)win.FindName("TxtVarStrVal");
+            var btnVarApply = (Button)win.FindName("BtnVarApply");
+            var btnVarReset = (Button)win.FindName("BtnVarReset");
+            var btnVarUnset = (Button)win.FindName("BtnVarUnset");
+            var txtCustomVarKey = (TextBox)win.FindName("TxtCustomVarKey");
+            var cmbCustomVarType = (ComboBox)win.FindName("CmbCustomVarType");
+            var txtCustomVarVal = (TextBox)win.FindName("TxtCustomVarVal");
+            var btnCustomVarApply = (Button)win.FindName("BtnCustomVarApply");
+
+            cmbCustomVarType.Items.Add("string");
+            cmbCustomVarType.Items.Add("int");
+            cmbCustomVarType.Items.Add("long");
+            cmbCustomVarType.Items.Add("bool");
+            cmbCustomVarType.SelectedIndex = 0;
+
+            PluginVarDescriptor[] allPluginVars = GetKnownPluginVariables();
+            List<PluginVarDescriptor> filteredPluginVars = new List<PluginVarDescriptor>();
+            bool pluginVarBoolDraft = false;
+            bool suppressPluginVarCatChange = false;
+
+            Func<byte, byte, byte, SolidColorBrush> tab1Brush = delegate(byte r, byte g, byte b)
+            {
+                return new SolidColorBrush(Color.FromRgb(r, g, b));
+            };
+
+            Action rebuildPluginVarCategories = delegate
+            {
+                suppressPluginVarCatChange = true;
+                string prevCat = cmbVarCat.SelectedItem != null ? cmbVarCat.SelectedItem.ToString() : "Alle Kategorien";
+                cmbVarCat.Items.Clear();
+                cmbVarCat.Items.Add("Alle Kategorien");
+                var seenCats = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < allPluginVars.Length; i++)
+                {
+                    string c = allPluginVars[i].Category;
+                    if (!string.IsNullOrEmpty(c) && !seenCats.ContainsKey(c)) { seenCats[c] = true; cmbVarCat.Items.Add(c); }
+                }
+                int catIdx = 0;
+                for (int i = 0; i < cmbVarCat.Items.Count; i++)
+                {
+                    if (string.Equals(cmbVarCat.Items[i].ToString(), prevCat, StringComparison.OrdinalIgnoreCase))
+                    {
+                        catIdx = i;
+                        break;
+                    }
+                }
+                cmbVarCat.SelectedIndex = catIdx;
+                suppressPluginVarCatChange = false;
+            };
+            rebuildPluginVarCategories();
+
+            Action<bool> updatePluginVarBoolDraftUi = delegate(bool val)
+            {
+                pluginVarBoolDraft = val;
+                btnVarBoolTrue.Opacity = val ? 1.0 : 0.45;
+                btnVarBoolFalse.Opacity = val ? 0.45 : 1.0;
+            };
+
+            Action loadSelectedPluginVarIntoEditor = delegate
+            {
+                int idx = listPluginVars.SelectedIndex;
+                if (idx < 0 || idx >= filteredPluginVars.Count) return;
+                PluginVarDescriptor d = filteredPluginVars[idx];
+                string curVal = ReadLivePluginVariable(d.Key, d.Type, d.Persisted);
+                string persistTag = d.Persisted ? "" : "  [TEMP]";
+                txtVarSelKey.Text = d.Key + "  [" + d.Type.ToUpperInvariant() + "]" + persistTag;
+                txtVarSelDesc.Text = d.Description;
+                bool isNum = d.Type == "int" || d.Type == "long";
+                pnlVarEditInt.Visibility = isNum ? Visibility.Visible : Visibility.Collapsed;
+                pnlVarEditBool.Visibility = d.Type == "bool" ? Visibility.Visible : Visibility.Collapsed;
+                pnlVarEditStr.Visibility = (!isNum && d.Type != "bool") ? Visibility.Visible : Visibility.Collapsed;
+                if (isNum) txtVarIntVal.Text = string.IsNullOrEmpty(curVal) ? "0" : curVal;
+                else if (d.Type == "bool") updatePluginVarBoolDraftUi(string.Equals(curVal, "true", StringComparison.OrdinalIgnoreCase));
+                else txtVarStrVal.Text = curVal;
+            };
+
+            Action<bool> refreshPluginVarsList = delegate(bool reloadDescriptors)
+            {
+                if (reloadDescriptors)
+                {
+                    allPluginVars = GetKnownPluginVariables();
+                    rebuildPluginVarCategories();
+                }
+                string prevKey = (listPluginVars.SelectedIndex >= 0 && listPluginVars.SelectedIndex < filteredPluginVars.Count)
+                    ? filteredPluginVars[listPluginVars.SelectedIndex].Key : null;
+                string cat = cmbVarCat.SelectedItem != null ? cmbVarCat.SelectedItem.ToString() : "Alle Kategorien";
+                string q = (txtVarSearch.Text ?? "").Trim().ToLowerInvariant();
+                filteredPluginVars.Clear();
+                listPluginVars.Items.Clear();
+                int selIdx = -1;
+                for (int i = 0; i < allPluginVars.Length; i++)
+                {
+                    PluginVarDescriptor d = allPluginVars[i];
+                    if (cat != "Alle Kategorien" && !string.Equals(d.Category, cat, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!string.IsNullOrEmpty(q) &&
+                        d.Key.ToLowerInvariant().IndexOf(q, StringComparison.Ordinal) < 0 &&
+                        d.Description.ToLowerInvariant().IndexOf(q, StringComparison.Ordinal) < 0) continue;
+                    filteredPluginVars.Add(d);
+                    string liveVal = ReadLivePluginVariable(d.Key, d.Type, d.Persisted);
+                    string shortVal = liveVal.Length > 28 ? (liveVal.Substring(0, 25) + "...") : liveVal;
+                    string tag = d.Type == "int" ? "[INT] " : (d.Type == "long" ? "[LONG]" : (d.Type == "bool" ? "[BOOL]" : "[STR] "));
+                    string tempTag = d.Persisted ? "" : "[TEMP] ";
+                    listPluginVars.Items.Add(tag + " " + tempTag + d.Key + "  =  " + (string.IsNullOrEmpty(shortVal) ? "\"\"" : shortVal));
+                    if (prevKey != null && string.Equals(prevKey, d.Key, StringComparison.OrdinalIgnoreCase))
+                        selIdx = filteredPluginVars.Count - 1;
+                }
+                if (selIdx >= 0) listPluginVars.SelectedIndex = selIdx;
+                else if (listPluginVars.Items.Count > 0) listPluginVars.SelectedIndex = 0;
+                loadSelectedPluginVarIntoEditor();
+            };
+
+            Action<int> selectTab1Sub = delegate(int idx)
+            {
+                for (int i = 0; i < tab1SubPanels.Length; i++)
+                {
+                    bool active = (i == idx);
+                    tab1SubPanels[i].Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+                    tab1SubBtns[i].Background = active ? tab1Brush(46, 34, 72) : tab1Brush(42, 42, 56);
+                    tab1SubBtns[i].BorderBrush = active ? tab1Brush(145, 70, 255) : tab1Brush(66, 66, 86);
+                    tab1SubBtns[i].Foreground = active ? tab1Brush(215, 194, 255) : tab1Brush(220, 220, 235);
+                }
+                if (idx == 1) refreshPluginVarsList(true);
+            };
+            tab1SubBtns[0].Click += delegate { selectTab1Sub(0); };
+            tab1SubBtns[1].Click += delegate { selectTab1Sub(1); };
+            selectTab1Sub(0);
+
+            cmbVarCat.SelectionChanged += delegate { if (!suppressPluginVarCatChange) refreshPluginVarsList(false); };
+            txtVarSearch.TextChanged += delegate { refreshPluginVarsList(false); };
+            btnVarReload.Click += delegate { refreshPluginVarsList(true); setStatus("🔄 Alle Live-Variablen frisch aus Streamer.bot geladen.", "#4ADE80"); };
+            listPluginVars.SelectionChanged += delegate { loadSelectedPluginVarIntoEditor(); };
+
+            Action<long> stepPluginVarNum = delegate(long delta)
+            {
+                long cur;
+                long.TryParse((txtVarIntVal.Text ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out cur);
+                txtVarIntVal.Text = (cur + delta).ToString(CultureInfo.InvariantCulture);
+            };
+            btnVarMinus10.Click += delegate { stepPluginVarNum(-10); };
+            btnVarMinus1.Click += delegate { stepPluginVarNum(-1); };
+            btnVarPlus1.Click += delegate { stepPluginVarNum(1); };
+            btnVarPlus10.Click += delegate { stepPluginVarNum(10); };
+            btnVarZero.Click += delegate { txtVarIntVal.Text = "0"; };
+            btnVarBoolTrue.Click += delegate { updatePluginVarBoolDraftUi(true); };
+            btnVarBoolFalse.Click += delegate { updatePluginVarBoolDraftUi(false); };
+
+            btnVarApply.Click += delegate
+            {
+                int idx = listPluginVars.SelectedIndex;
+                if (idx < 0 || idx >= filteredPluginVars.Count) return;
+                PluginVarDescriptor d = filteredPluginVars[idx];
+                bool isNum = d.Type == "int" || d.Type == "long";
+                string raw = isNum ? txtVarIntVal.Text : (d.Type == "bool" ? (pluginVarBoolDraft ? "true" : "false") : txtVarStrVal.Text);
+                string err;
+                if (WriteLivePluginVariable(d.Key, d.Type, raw, d.Persisted, out err))
+                {
+                    refreshPluginVarsList(false);
+                    setStatus("✅ Live gesetzt: " + d.Key + " = " + raw, "#4ADE80");
+                }
+                else
+                {
+                    setStatus("⚠️ Fehler: " + err, "#F59E0B");
+                }
+            };
+            btnVarReset.Click += delegate
+            {
+                int idx = listPluginVars.SelectedIndex;
+                if (idx < 0 || idx >= filteredPluginVars.Count) return;
+                PluginVarDescriptor d = filteredPluginVars[idx];
+                string err;
+                if (WriteLivePluginVariable(d.Key, d.Type, d.DefaultValue, d.Persisted, out err))
+                {
+                    refreshPluginVarsList(false);
+                    setStatus("↺ Auf Standard zurückgesetzt: " + d.Key + " = " + d.DefaultValue, "#4ADE80");
+                }
+            };
+            btnVarUnset.Click += delegate
+            {
+                int idx = listPluginVars.SelectedIndex;
+                if (idx < 0 || idx >= filteredPluginVars.Count) return;
+                PluginVarDescriptor d = filteredPluginVars[idx];
+                try
+                {
+                    CPH.UnsetGlobalVar(d.Key, d.Persisted);
+                    refreshPluginVarsList(false);
+                    setStatus("🗑️ Variable gelöscht (Unset): " + d.Key, "#F59E0B");
+                }
+                catch (Exception ex) { setStatus("⚠️ Unset fehlgeschlagen: " + SanitizeLogText(ex.Message), "#EF4444"); }
+            };
+            btnCustomVarApply.Click += delegate
+            {
+                string k = (txtCustomVarKey.Text ?? "").Trim();
+                string t = cmbCustomVarType.SelectedItem != null ? cmbCustomVarType.SelectedItem.ToString() : "string";
+                string v = txtCustomVarVal.Text ?? "";
+                string err;
+                if (WriteLivePluginVariable(k, t, v, true, out err))
+                {
+                    refreshPluginVarsList(true);
+                    setStatus("✅ Freie Variable live gesetzt: " + k + " (" + t + ") = " + v, "#4ADE80");
+                }
+                else
+                {
+                    setStatus("⚠️ " + err, "#F59E0B");
+                }
             };
 
             // Helper: Update Banner Styling (Green = Up-to-date, Red = Outdated/Update available)
@@ -2917,7 +3152,7 @@ public class CPHInline
             btnChangelogRefresh.Click += (s, e) => loadChangelogAsync(activeChangelogMode, true);
 
             // --- Navigation Switching ---
-            Action<ScrollViewer> showPanel = active =>
+            Action<UIElement> showPanel = active =>
             {
                 panelRules.Visibility = active == panelRules ? Visibility.Visible : Visibility.Collapsed;
                 panelLang.Visibility = active == panelLang ? Visibility.Visible : Visibility.Collapsed;
@@ -3010,6 +3245,118 @@ public class CPHInline
         catch (Exception ex)
         {
             CPH.LogError($"{LogTag} Settings GUI crashed: {SanitizeLogText(ex.Message)}");
+        }
+    }
+
+    private class PluginVarDescriptor
+    {
+        public string Key { get; set; }
+        public string Category { get; set; }
+        public string Type { get; set; } // "int", "long", "bool", "string"
+        public string DefaultValue { get; set; }
+        public string Description { get; set; }
+        public bool Persisted { get; set; }
+
+        public PluginVarDescriptor(string key, string category, string type, string defaultValue, string description, bool persisted = true)
+        {
+            Key = key;
+            Category = category;
+            Type = type;
+            DefaultValue = defaultValue;
+            Description = description;
+            Persisted = persisted;
+        }
+    }
+
+    private PluginVarDescriptor[] GetKnownPluginVariables()
+    {
+        return new PluginVarDescriptor[]
+        {
+            new PluginVarDescriptor(VarLanguage, "Konfiguration", "string", "de", "Gespeicherte Sprache (Legacy / Sync)"),
+            new PluginVarDescriptor(VarDefaultFilePath, "Konfiguration", "string", "", "Standard-Pfad zur replacements.txt (Legacy / Sync)"),
+            new PluginVarDescriptor(VarCheckForUpdates, "Updater & System", "bool", "true", "Automatische Update-Prüfung aktiv"),
+            new PluginVarDescriptor(VarUpdateNotifyChat, "Updater & System", "bool", "true", "Update-Hinweis im Chat senden"),
+            new PluginVarDescriptor(VarUpdateChannel, "Updater & System", "string", "dev", "Aktiver Update-Kanal (stable / dev)"),
+            new PluginVarDescriptor(VarScriptVersion, "Updater & System", "string", ScriptVersion, "Installierte Script-Version"),
+            new PluginVarDescriptor(VarLatestVersion, "Updater & System", "string", "", "Zuletzt ermittelte Zielversion"),
+            new PluginVarDescriptor(VarUpdateAvailable, "Updater & System", "string", "false", "Update verfügbar (true / false)"),
+            new PluginVarDescriptor(VarLastUpdateCheckIso, "Updater & System", "string", "", "Letzte Update-Prüfung (ISO-8601 UTC)"),
+            new PluginVarDescriptor(VarLastManualUpdateIso, "Updater & System", "string", "", "Letzte manuelle Update-Prüfung"),
+            new PluginVarDescriptor(VarInstalledDevSha, "Updater & System", "string", "", "Installierter Dev-Commit-SHA"),
+            new PluginVarDescriptor(VarLatestDevSha, "Updater & System", "string", "", "Aktuellster Dev-Commit-SHA auf GitHub")
+        };
+    }
+
+    private string ReadLivePluginVariable(string key, string type, bool persisted)
+    {
+        if (string.IsNullOrWhiteSpace(key)) return "";
+        try
+        {
+            if (string.Equals(type, "int", StringComparison.OrdinalIgnoreCase))
+                return CPH.GetGlobalVar<int>(key, persisted).ToString(CultureInfo.InvariantCulture);
+            if (string.Equals(type, "long", StringComparison.OrdinalIgnoreCase))
+                return CPH.GetGlobalVar<long>(key, persisted).ToString(CultureInfo.InvariantCulture);
+            if (string.Equals(type, "bool", StringComparison.OrdinalIgnoreCase))
+                return CPH.GetGlobalVar<bool>(key, persisted) ? "true" : "false";
+            object rawObj = CPH.GetGlobalVar<object>(key, persisted);
+            return rawObj != null ? rawObj.ToString() : "";
+        }
+        catch
+        {
+            return "";
+        }
+    }
+
+    private bool WriteLivePluginVariable(string key, string type, string rawValue, bool persisted, out string error)
+    {
+        error = "";
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            error = "Variablenname darf nicht leer sein.";
+            return false;
+        }
+        string cleanKey = key.Trim();
+        try
+        {
+            if (string.Equals(type, "int", StringComparison.OrdinalIgnoreCase))
+            {
+                int parsedInt;
+                if (!int.TryParse((rawValue ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out parsedInt))
+                {
+                    error = "Ungültige Ganzzahl für '" + cleanKey + "'.";
+                    return false;
+                }
+                CPH.SetGlobalVar(cleanKey, parsedInt, persisted);
+                return true;
+            }
+            if (string.Equals(type, "long", StringComparison.OrdinalIgnoreCase))
+            {
+                long parsedLong;
+                if (!long.TryParse((rawValue ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out parsedLong))
+                {
+                    error = "Ungültige Ganzzahl (long) für '" + cleanKey + "'.";
+                    return false;
+                }
+                CPH.SetGlobalVar(cleanKey, parsedLong, persisted);
+                return true;
+            }
+            if (string.Equals(type, "bool", StringComparison.OrdinalIgnoreCase))
+            {
+                string trimmed = (rawValue ?? "").Trim();
+                bool parsedBool = string.Equals(trimmed, "true", StringComparison.OrdinalIgnoreCase) ||
+                                  trimmed == "1" ||
+                                  string.Equals(trimmed, "yes", StringComparison.OrdinalIgnoreCase) ||
+                                  string.Equals(trimmed, "on", StringComparison.OrdinalIgnoreCase);
+                CPH.SetGlobalVar(cleanKey, parsedBool, persisted);
+                return true;
+            }
+            CPH.SetGlobalVar(cleanKey, rawValue ?? "", persisted);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = SanitizeLogText(ex.Message);
+            return false;
         }
     }
 
@@ -3288,6 +3635,24 @@ public class CPHInline
         </Setter.Value>
       </Setter>
     </Style>
+
+    <Style x:Key=""GreenButton"" TargetType=""Button"" BasedOn=""{StaticResource DarkButton}"">
+      <Setter Property=""Background"" Value=""#143222""/>
+      <Setter Property=""BorderBrush"" Value=""#22C55E""/>
+      <Setter Property=""Foreground"" Value=""#86EFAC""/>
+    </Style>
+
+    <Style x:Key=""DangerButton"" TargetType=""Button"" BasedOn=""{StaticResource DarkButton}"">
+      <Setter Property=""Background"" Value=""#331A1D""/>
+      <Setter Property=""BorderBrush"" Value=""#EF4444""/>
+      <Setter Property=""Foreground"" Value=""#FCA5A5""/>
+    </Style>
+
+    <Style x:Key=""HintStyle"" TargetType=""TextBlock"">
+      <Setter Property=""Foreground"" Value=""#9A9AB0""/>
+      <Setter Property=""FontSize"" Value=""11""/>
+      <Setter Property=""TextWrapping"" Value=""Wrap""/>
+    </Style>
   </Window.Resources>
 
   <DockPanel>
@@ -3329,7 +3694,23 @@ public class CPHInline
     <!-- MAIN CONTENT -->
     <Grid Margin=""18,16"">
       <!-- TAB 1: REGELN & DATEI -->
-      <ScrollViewer x:Name=""PanelRules"" VerticalScrollBarVisibility=""Auto"" Visibility=""Visible"">
+      <Grid x:Name=""PanelRules"" Visibility=""Visible"">
+        <Grid.RowDefinitions>
+          <RowDefinition Height=""Auto""/>
+          <RowDefinition Height=""12""/>
+          <RowDefinition Height=""*""/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row=""0"" Style=""{StaticResource CardStyle}"" Padding=""12,8"">
+          <StackPanel Orientation=""Horizontal"">
+            <Button x:Name=""Tab1SubBtn0"" Content=""⚙️ Allgemein"" Style=""{StaticResource DarkButton}"" Margin=""0,0,8,0"" Padding=""14,6""/>
+            <Button x:Name=""Tab1SubBtn1"" Content=""🔧 Erweitert (Variablen)"" Style=""{StaticResource DarkButton}"" Padding=""14,6""/>
+          </StackPanel>
+        </Border>
+
+        <!-- TAB 1 SUBMENÜ 0: ALLGEMEIN -->
+        <Grid x:Name=""Tab1SubPanel0"" Grid.Row=""2"" Visibility=""Visible"">
+          <ScrollViewer VerticalScrollBarVisibility=""Auto"">
         <StackPanel>
           <Border Style=""{StaticResource CardStyle}"">
             <StackPanel>
@@ -3386,6 +3767,111 @@ public class CPHInline
           </Border>
         </StackPanel>
       </ScrollViewer>
+        </Grid>
+        <!-- TAB 1 SUBMENÜ 1: ERWEITERT (LIVE-VARIABLEN-EDITOR) -->
+        <Grid x:Name=""Tab1SubPanel1"" Grid.Row=""2"" Visibility=""Collapsed"">
+          <Grid.RowDefinitions>
+            <RowDefinition Height=""Auto""/>
+            <RowDefinition Height=""10""/>
+            <RowDefinition Height=""*""/>
+          </Grid.RowDefinitions>
+
+          <Border Grid.Row=""0"" Style=""{StaticResource CardStyle}"" Padding=""12,8"">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width=""185""/>
+                <ColumnDefinition Width=""8""/>
+                <ColumnDefinition Width=""*""/>
+                <ColumnDefinition Width=""8""/>
+                <ColumnDefinition Width=""Auto""/>
+              </Grid.ColumnDefinitions>
+              <ComboBox x:Name=""CmbVarCat"" Grid.Column=""0""/>
+              <TextBox x:Name=""TxtVarSearch"" Grid.Column=""2"" ToolTip=""Nach Variablenname oder Beschreibung filtern""/>
+              <Button x:Name=""BtnVarReload"" Grid.Column=""4"" Content=""🔄 Live laden"" Style=""{StaticResource PrimaryButton}"" Padding=""12,5""/>
+            </Grid>
+          </Border>
+
+          <Grid Grid.Row=""2"">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width=""*""/>
+              <ColumnDefinition Width=""14""/>
+              <ColumnDefinition Width=""380""/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column=""0"" Style=""{StaticResource CardStyle}"" Padding=""12,10"">
+              <DockPanel LastChildFill=""True"">
+                <TextBlock DockPanel.Dock=""Top"" Text=""📋 STREAMER.BOT GLOBAL VARIABLES (LIVE)"" Style=""{StaticResource SectionTitle}""/>
+                <ListBox x:Name=""ListPluginVars"" Background=""#16161D"" BorderBrush=""#323242"" Foreground=""#ECECF4"" FontFamily=""Consolas"" FontSize=""12""/>
+              </DockPanel>
+            </Border>
+
+            <Border Grid.Column=""2"" Style=""{StaticResource CardStyle}"" Padding=""12,10"">
+              <DockPanel LastChildFill=""False"">
+                <StackPanel DockPanel.Dock=""Top"">
+                  <TextBlock Text=""✏️ WERT KORRIGIEREN / LIVE SETZEN"" Style=""{StaticResource SectionTitle}""/>
+                  <Border Height=""1"" Background=""#30303E"" Margin=""0,0,0,10""/>
+
+                  <TextBlock x:Name=""TxtVarSelKey"" Text=""—"" FontFamily=""Consolas"" FontSize=""13.5"" FontWeight=""Bold"" Foreground=""#C49BFF""/>
+                  <TextBlock x:Name=""TxtVarSelDesc"" Text=""Wähle links eine Variable aus."" Style=""{StaticResource HintStyle}"" Margin=""0,2,0,10""/>
+
+                  <!-- INT / LONG EDITOR -->
+                  <StackPanel x:Name=""PnlVarEditInt"" Visibility=""Collapsed"" Margin=""0,0,0,10"">
+                    <TextBlock Text=""Ganzzahl-Wert:"" Style=""{StaticResource HintStyle}"" Margin=""0,0,0,4""/>
+                    <TextBox x:Name=""TxtVarIntVal"" FontFamily=""Consolas"" FontSize=""13""/>
+                    <WrapPanel Margin=""0,6,0,0"">
+                      <Button x:Name=""BtnVarMinus10"" Content=""-10"" Style=""{StaticResource DarkButton}"" Padding=""8,3"" Margin=""0,0,5,0""/>
+                      <Button x:Name=""BtnVarMinus1"" Content=""-1"" Style=""{StaticResource DarkButton}"" Padding=""8,3"" Margin=""0,0,5,0""/>
+                      <Button x:Name=""BtnVarPlus1"" Content=""+1"" Style=""{StaticResource DarkButton}"" Padding=""8,3"" Margin=""0,0,5,0""/>
+                      <Button x:Name=""BtnVarPlus10"" Content=""+10"" Style=""{StaticResource DarkButton}"" Padding=""8,3"" Margin=""0,0,5,0""/>
+                      <Button x:Name=""BtnVarZero"" Content=""= 0"" Style=""{StaticResource DarkButton}"" Padding=""8,3""/>
+                    </WrapPanel>
+                  </StackPanel>
+
+                  <!-- BOOL EDITOR -->
+                  <StackPanel x:Name=""PnlVarEditBool"" Visibility=""Collapsed"" Margin=""0,0,0,10"">
+                    <TextBlock Text=""Status (Boolean):"" Style=""{StaticResource HintStyle}"" Margin=""0,0,0,6""/>
+                    <Grid>
+                      <Grid.ColumnDefinitions><ColumnDefinition Width=""*""/><ColumnDefinition Width=""8""/><ColumnDefinition Width=""*""/></Grid.ColumnDefinitions>
+                      <Button x:Name=""BtnVarBoolTrue"" Grid.Column=""0"" Content=""🟢 true"" Style=""{StaticResource GreenButton}"" Padding=""8,6""/>
+                      <Button x:Name=""BtnVarBoolFalse"" Grid.Column=""2"" Content=""🔴 false"" Style=""{StaticResource DangerButton}"" Padding=""8,6""/>
+                    </Grid>
+                  </StackPanel>
+
+                  <!-- STRING EDITOR -->
+                  <StackPanel x:Name=""PnlVarEditStr"" Visibility=""Visible"" Margin=""0,0,0,10"">
+                    <TextBlock Text=""Text-Wert:"" Style=""{StaticResource HintStyle}"" Margin=""0,0,0,4""/>
+                    <TextBox x:Name=""TxtVarStrVal"" FontFamily=""Consolas"" AcceptsReturn=""True"" TextWrapping=""Wrap"" Height=""66"" VerticalContentAlignment=""Top""/>
+                  </StackPanel>
+
+                  <Grid Margin=""0,2,0,0"">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width=""*""/><ColumnDefinition Width=""6""/><ColumnDefinition Width=""Auto""/><ColumnDefinition Width=""6""/><ColumnDefinition Width=""Auto""/></Grid.ColumnDefinitions>
+                    <Button x:Name=""BtnVarApply"" Grid.Column=""0"" Content=""✅ Live setzen"" Style=""{StaticResource GreenButton}"" Padding=""10,6""/>
+                    <Button x:Name=""BtnVarReset"" Grid.Column=""2"" Content=""↺ Standard"" Style=""{StaticResource DarkButton}"" Padding=""10,6""/>
+                    <Button x:Name=""BtnVarUnset"" Grid.Column=""4"" Content=""🗑️"" Style=""{StaticResource DangerButton}"" Padding=""10,6"" ToolTip=""Variable in Streamer.bot löschen (Unset)""/>
+                  </Grid>
+                </StackPanel>
+
+                <!-- FREIE VARIABLE -->
+                <Border DockPanel.Dock=""Bottom"" Background=""#17171E"" BorderBrush=""#323242"" BorderThickness=""1"" CornerRadius=""6"" Padding=""10,8"">
+                  <StackPanel>
+                    <TextBlock Text=""➕ Freie Global-Variable setzen"" FontWeight=""Bold"" FontSize=""11.5"" Foreground=""#C4C4DC"" Margin=""0,0,0,6""/>
+                    <Grid Margin=""0,0,0,6"">
+                      <Grid.ColumnDefinitions><ColumnDefinition Width=""*""/><ColumnDefinition Width=""6""/><ColumnDefinition Width=""82""/></Grid.ColumnDefinitions>
+                      <TextBox x:Name=""TxtCustomVarKey"" Grid.Column=""0"" FontFamily=""Consolas"" ToolTip=""Variablenname (z. B. STRREPLACE_Custom)""/>
+                      <ComboBox x:Name=""CmbCustomVarType"" Grid.Column=""2""/>
+                    </Grid>
+                    <Grid>
+                      <Grid.ColumnDefinitions><ColumnDefinition Width=""*""/><ColumnDefinition Width=""6""/><ColumnDefinition Width=""Auto""/></Grid.ColumnDefinitions>
+                      <TextBox x:Name=""TxtCustomVarVal"" Grid.Column=""0"" FontFamily=""Consolas""/>
+                      <Button x:Name=""BtnCustomVarApply"" Grid.Column=""2"" Content=""Setzen"" Style=""{StaticResource PrimaryButton}"" Padding=""10,4""/>
+                    </Grid>
+                  </StackPanel>
+                </Border>
+              </DockPanel>
+            </Border>
+          </Grid>
+        </Grid>
+      </Grid>
 
       <!-- TAB 2: SPRACHE & TEXTE -->
       <ScrollViewer x:Name=""PanelLang"" VerticalScrollBarVisibility=""Auto"" Visibility=""Collapsed"">
