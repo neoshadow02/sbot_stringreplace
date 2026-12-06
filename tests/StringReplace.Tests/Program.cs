@@ -782,6 +782,43 @@ public class Program
                 sutSpoof.MockFetchReleaseJson = (u, t) => releaseJson;
                 sutSpoof.CheckUpdateManual();
                 AssertTrue(sutSpoof.CPH.SentMessages.Count == 1 && sutSpoof.CPH.SentMessages[0].Contains("nur der Broadcaster"), "Mismatched userId vs broadcastUserId must be denied");
+
+                // 6. role = 4 as int (as sent by Streamer.bot Twitch Command Triggered)
+                var sutRoleInt = CreateSut(updateDir, disableAutoUpdate: false);
+                sutRoleInt.CPH.Args["user"] = "NEoShadow02";
+                sutRoleInt.CPH.Args["userName"] = "neoshadow02";
+                sutRoleInt.CPH.Args["userId"] = "12345";
+                sutRoleInt.CPH.Args["role"] = 4;
+                sutRoleInt.MockFetchReleaseJson = (u, t) => releaseJson;
+                sutRoleInt.CheckUpdateManual();
+                AssertTrue(sutRoleInt.CPH.SentMessages.Count == 1 && sutRoleInt.CPH.SentMessages[0].Contains("neuesten Stand"), "Twitch int role=4 should be recognized as broadcaster");
+
+                // 7. YouTube broadcaster via isOwner = true
+                var sutYtOwner = CreateSut(updateDir, disableAutoUpdate: false);
+                sutYtOwner.CPH.Args["user"] = "YTChannelOwner";
+                sutYtOwner.CPH.Args["commandSource"] = "youtube";
+                sutYtOwner.CPH.Args["isOwner"] = true;
+                sutYtOwner.MockFetchReleaseJson = (u, t) => releaseJson;
+                sutYtOwner.CheckUpdateManual();
+                AssertTrue(sutYtOwner.CPH.SentMessages.Count == 1 && sutYtOwner.CPH.SentMessages[0].Contains("neuesten Stand"), "YouTube isOwner=true should be recognized as broadcaster");
+
+                // 8. Non-Twitch commandSource skips TwitchGetBroadcaster() fallback
+                var sutNonTwitch = CreateSut(updateDir, disableAutoUpdate: false);
+                sutNonTwitch.CPH.Args["user"] = "NEoShadow02";
+                sutNonTwitch.CPH.Args["userName"] = "neoshadow02";
+                sutNonTwitch.CPH.Args["userId"] = "12345";
+                sutNonTwitch.CPH.Args["commandSource"] = "youtube";
+                sutNonTwitch.CPH.BroadcasterInfo = new MockTwitchUserInfo { UserId = "12345", UserLogin = "neoshadow02", UserName = "NEoShadow02" };
+                sutNonTwitch.MockFetchReleaseJson = (u, t) => releaseJson;
+                sutNonTwitch.CheckUpdateManual();
+                AssertTrue(sutNonTwitch.CPH.SentMessages.Count == 1 && sutNonTwitch.CPH.SentMessages[0].Contains("nur der Broadcaster"), "YouTube command must not pass via TwitchGetBroadcaster()");
+
+                // 9. Shared Chat guest without user identity must NOT pass via direct editor test fallback
+                var sutAnonGuest = CreateSut(updateDir, disableAutoUpdate: false);
+                sutAnonGuest.CPH.Args["isFromSharedChatGuest"] = true;
+                sutAnonGuest.MockFetchReleaseJson = (u, t) => releaseJson;
+                sutAnonGuest.CheckUpdateManual();
+                AssertTrue(sutAnonGuest.CPH.SentMessages.Count == 1 && sutAnonGuest.CPH.SentMessages[0].Contains("nur der Broadcaster"), "Anonymous Shared Chat guest must be denied");
             });
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");

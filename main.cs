@@ -1086,7 +1086,10 @@ public class CPHInline
                 }
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            CPH.LogWarn($"{LogTag} Optional GitHub token file could not be read: {SanitizeLogText(ex.Message)}");
+        }
 
         try
         {
@@ -1415,7 +1418,7 @@ public class CPHInline
             return true;
 
         // Manueller Test im Streamer.bot-Editor liefert keine User-Argumente
-        if (!hasUserIdentity)
+        if (!hasUserIdentity && !IsArgTrue("isFromSharedChatGuest"))
             return true;
 
         return false;
