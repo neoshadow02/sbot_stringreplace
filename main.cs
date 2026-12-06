@@ -99,7 +99,7 @@ public class CPHInline
         RegexTimeout);
 
     private static readonly Regex StrictCommitShaRegex = new Regex(
-        @"^[0-9a-fA-F]{7,40}$",
+        @"^[0-9a-fA-F]{7,64}$",
         RegexOptions.Compiled,
         RegexTimeout);
 
@@ -3030,6 +3030,31 @@ public class CPHInline
     <SolidColorBrush x:Key=""AccentPurpleHover"" Color=""#A970FF""/>
     <SolidColorBrush x:Key=""TextPrimary"" Color=""#F0F0F8""/>
     <SolidColorBrush x:Key=""TextMuted"" Color=""#9A9AB0""/>
+
+    <Style TargetType=""ScrollBar"">
+      <Setter Property=""Background"" Value=""#181820""/>
+      <Setter Property=""Width"" Value=""10""/>
+      <Setter Property=""MinWidth"" Value=""10""/>
+      <Setter Property=""Template"">
+        <Setter.Value>
+          <ControlTemplate TargetType=""ScrollBar"">
+            <Grid Background=""#181820"">
+              <Track x:Name=""PART_Track"" IsDirectionReversed=""True"">
+                <Track.Thumb>
+                  <Thumb>
+                    <Thumb.Template>
+                      <ControlTemplate TargetType=""Thumb"">
+                        <Border Background=""#404056"" CornerRadius=""4"" Margin=""2""/>
+                      </ControlTemplate>
+                    </Thumb.Template>
+                  </Thumb>
+                </Track.Thumb>
+              </Track>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
 
     <Style x:Key=""CardStyle"" TargetType=""Border"">
       <Setter Property=""Background"" Value=""{StaticResource BgCard}""/>

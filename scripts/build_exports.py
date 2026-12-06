@@ -452,6 +452,23 @@ def build_export_objects(main_cs_bytes: bytes, version: str):
         ],
     )
 
+    settings_open_gui_action = make_action(
+        action_id="a9f4c2d1-7e83-4b5a-9c61-3d2e8f4a1b90",
+        name="[String Replace] Settings - Open GUI",
+        triggers=[
+            {
+                "variables": {},
+                "id": "b8e3d1c0-6f72-4a49-8b50-2c1d7e3f0a89",
+                "type": 702,
+                "enabled": True,
+                "exclusions": [],
+            }
+        ],
+        sub_actions=[
+            make_exec_method("OpenSettingsGui", "c7d2e0b9-5a61-4938-7a4f-1b0c6d2e9f78", 0),
+        ],
+    )
+
     commands = [
         make_command(cmd_update_id, "!strReplaceUpdate"),
         make_command(cmd_get_update_id, "!strReplaceGetUpdate"),
@@ -469,6 +486,7 @@ def build_export_objects(main_cs_bytes: bytes, version: str):
         "data": {
             "actions": [
                 core_action,
+                settings_open_gui_action,
                 settings_config_action,
                 settings_lang_action,
                 update_check_action,
