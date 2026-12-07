@@ -2290,17 +2290,21 @@ public class CPHInline
             var btnSave = (Button)win.FindName("BtnSave");
             var btnClose = (Button)win.FindName("BtnClose");
 
-            var navRules = (RadioButton)win.FindName("NavRules");
-            var navLang = (RadioButton)win.FindName("NavLang");
-            var navUpdate = (RadioButton)win.FindName("NavUpdate");
-            var navSystem = (RadioButton)win.FindName("NavSystem");
-            var navChangelog = (RadioButton)win.FindName("NavChangelog");
+            var navBtns = new Button[]
+            {
+                (Button)win.FindName("NavBtn0"),
+                (Button)win.FindName("NavBtn1"),
+                (Button)win.FindName("NavBtn2"),
+                (Button)win.FindName("NavBtn3"),
+                (Button)win.FindName("NavBtn4")
+            };
 
             var panelRules = (UIElement)win.FindName("PanelRules");
             var panelLang = (ScrollViewer)win.FindName("PanelLang");
             var panelUpdate = (ScrollViewer)win.FindName("PanelUpdate");
             var panelSystem = (ScrollViewer)win.FindName("PanelSystem");
             var panelChangelog = (ScrollViewer)win.FindName("PanelChangelog");
+            var tabPanels = new UIElement[] { panelRules, panelLang, panelUpdate, panelSystem, panelChangelog };
 
             // --- Tab 1: Regeln & Datei ---
             var txtDefaultFilePath = (TextBox)win.FindName("TxtDefaultFilePath");
@@ -3152,28 +3156,30 @@ public class CPHInline
             btnChangelogRefresh.Click += (s, e) => loadChangelogAsync(activeChangelogMode, true);
 
             // --- Navigation Switching ---
-            Action<UIElement> showPanel = active =>
+            Action<int> selectTab = idx =>
             {
-                panelRules.Visibility = active == panelRules ? Visibility.Visible : Visibility.Collapsed;
-                panelLang.Visibility = active == panelLang ? Visibility.Visible : Visibility.Collapsed;
-                panelUpdate.Visibility = active == panelUpdate ? Visibility.Visible : Visibility.Collapsed;
-                panelSystem.Visibility = active == panelSystem ? Visibility.Visible : Visibility.Collapsed;
-                panelChangelog.Visibility = active == panelChangelog ? Visibility.Visible : Visibility.Collapsed;
-            };
-
-            navRules.Checked += (s, e) => showPanel(panelRules);
-            navLang.Checked += (s, e) => showPanel(panelLang);
-            navUpdate.Checked += (s, e) => showPanel(panelUpdate);
-            navSystem.Checked += (s, e) => showPanel(panelSystem);
-            navChangelog.Checked += (s, e) =>
-            {
-                showPanel(panelChangelog);
-                if (!changelogLoadedOnce)
+                for (int i = 0; i < tabPanels.Length; i++)
+                {
+                    bool active = (i == idx);
+                    tabPanels[i].Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+                    navBtns[i].Foreground = new SolidColorBrush(active ? Color.FromRgb(0xFF, 0xFF, 0xFF) : Color.FromRgb(0x9A, 0x9A, 0xB0));
+                    navBtns[i].Background = active ? new SolidColorBrush(Color.FromRgb(0x22, 0x1D, 0x31)) : Brushes.Transparent;
+                    navBtns[i].BorderBrush = active ? new SolidColorBrush(Color.FromRgb(0x91, 0x46, 0xFF)) : Brushes.Transparent;
+                    navBtns[i].FontWeight = active ? FontWeights.Bold : FontWeights.Medium;
+                }
+                if (idx == 4 && !changelogLoadedOnce)
                 {
                     changelogLoadedOnce = true;
                     loadChangelogAsync(activeChangelogMode, false);
                 }
             };
+
+            for (int i = 0; i < navBtns.Length; i++)
+            {
+                int target = i;
+                navBtns[i].Click += (s, e) => selectTab(target);
+            }
+            selectTab(0);
 
             // --- 1-Second Live Status DispatcherTimer ---
             Action refreshLiveStatus = () =>
@@ -3512,23 +3518,24 @@ public class CPHInline
       </Setter>
     </Style>
 
-    <Style x:Key=""NavRadio"" TargetType=""RadioButton"">
-      <Setter Property=""Foreground"" Value=""#B0B0C8""/>
-      <Setter Property=""FontSize"" Value=""13""/>
+    <Style x:Key=""NavButton"" TargetType=""Button"">
+      <Setter Property=""Background"" Value=""Transparent""/>
+      <Setter Property=""Foreground"" Value=""#9A9AB0""/>
+      <Setter Property=""BorderThickness"" Value=""0,0,0,2""/>
+      <Setter Property=""BorderBrush"" Value=""Transparent""/>
       <Setter Property=""Padding"" Value=""14,10""/>
+      <Setter Property=""FontSize"" Value=""13""/>
+      <Setter Property=""FontWeight"" Value=""Medium""/>
       <Setter Property=""Cursor"" Value=""Hand""/>
       <Setter Property=""Template"">
         <Setter.Value>
-          <ControlTemplate TargetType=""RadioButton"">
-            <Border x:Name=""bd"" Background=""Transparent"" CornerRadius=""6"" Margin=""6,2"" Padding=""{TemplateBinding Padding}"">
-              <ContentPresenter VerticalAlignment=""Center""/>
+          <ControlTemplate TargetType=""Button"">
+            <Border x:Name=""bd"" Background=""{TemplateBinding Background}"" BorderBrush=""{TemplateBinding BorderBrush}"" BorderThickness=""{TemplateBinding BorderThickness}"" Padding=""{TemplateBinding Padding}"">
+              <ContentPresenter HorizontalAlignment=""Center"" VerticalAlignment=""Center""/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property=""IsMouseOver"" Value=""True""><Setter TargetName=""bd"" Property=""Background"" Value=""#252532""/></Trigger>
-              <Trigger Property=""IsChecked"" Value=""True"">
-                <Setter TargetName=""bd"" Property=""Background"" Value=""#2D2147""/>
-                <Setter Property=""Foreground"" Value=""White""/>
-                <Setter Property=""FontWeight"" Value=""SemiBold""/>
+              <Trigger Property=""IsMouseOver"" Value=""True"">
+                <Setter TargetName=""bd"" Property=""Background"" Value=""#22222C""/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -3553,6 +3560,33 @@ public class CPHInline
                 <Setter TargetName=""box"" Property=""Background"" Value=""#9146FF""/>
                 <Setter TargetName=""box"" Property=""BorderBrush"" Value=""#9146FF""/>
                 <Setter TargetName=""chk"" Property=""Visibility"" Value=""Visible""/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style TargetType=""RadioButton"">
+      <Setter Property=""Foreground"" Value=""#F0F0F8""/>
+      <Setter Property=""FontSize"" Value=""13""/>
+      <Setter Property=""Cursor"" Value=""Hand""/>
+      <Setter Property=""Template"">
+        <Setter.Value>
+          <ControlTemplate TargetType=""RadioButton"">
+            <StackPanel Orientation=""Horizontal"" VerticalAlignment=""Center"">
+              <Border x:Name=""outer"" Width=""16"" Height=""16"" CornerRadius=""8"" Background=""#16161D"" BorderBrush=""#6A6A84"" BorderThickness=""2"" Margin=""0,0,9,0"" VerticalAlignment=""Center"">
+                <Ellipse x:Name=""dot"" Width=""7"" Height=""7"" Fill=""#A970FF"" Visibility=""Collapsed""/>
+              </Border>
+              <ContentPresenter VerticalAlignment=""Center""/>
+            </StackPanel>
+            <ControlTemplate.Triggers>
+              <Trigger Property=""IsChecked"" Value=""True"">
+                <Setter TargetName=""outer"" Property=""BorderBrush"" Value=""#A970FF""/>
+                <Setter TargetName=""dot"" Property=""Visibility"" Value=""Visible""/>
+              </Trigger>
+              <Trigger Property=""IsMouseOver"" Value=""True"">
+                <Setter TargetName=""outer"" Property=""BorderBrush"" Value=""#A970FF""/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -3669,6 +3703,17 @@ public class CPHInline
       </DockPanel>
     </Border>
 
+    <!-- TOP NAVIGATION -->
+    <Border DockPanel.Dock=""Top"" Background=""{StaticResource BgNav}"" BorderBrush=""#282836"" BorderThickness=""0,0,0,1"" Padding=""12,0"">
+      <StackPanel Orientation=""Horizontal"">
+        <Button x:Name=""NavBtn0"" Content=""🔄 Regeln &amp; Datei"" Style=""{StaticResource NavButton}""/>
+        <Button x:Name=""NavBtn1"" Content=""🌍 Sprache &amp; Texte"" Style=""{StaticResource NavButton}""/>
+        <Button x:Name=""NavBtn2"" Content=""📡 Update &amp; Kanal"" Style=""{StaticResource NavButton}""/>
+        <Button x:Name=""NavBtn3"" Content=""⚙️ System &amp; Status"" Style=""{StaticResource NavButton}""/>
+        <Button x:Name=""NavBtn4"" Content=""📜 Changelog"" Style=""{StaticResource NavButton}""/>
+      </StackPanel>
+    </Border>
+
     <!-- FOOTER -->
     <Border DockPanel.Dock=""Bottom"" Background=""{StaticResource BgHeader}"" BorderBrush=""#282836"" BorderThickness=""0,1,0,0"" Padding=""18,10"">
       <DockPanel>
@@ -3678,17 +3723,6 @@ public class CPHInline
         </StackPanel>
         <TextBlock x:Name=""TxtFooterStatus"" Text=""Bereit."" Foreground=""#9A9AB0"" VerticalAlignment=""Center"" FontSize=""12.5""/>
       </DockPanel>
-    </Border>
-
-    <!-- LEFT NAVIGATION -->
-    <Border DockPanel.Dock=""Left"" Width=""200"" Background=""{StaticResource BgNav}"" BorderBrush=""#282836"" BorderThickness=""0,0,1,0"" Padding=""0,10"">
-      <StackPanel>
-        <RadioButton x:Name=""NavRules"" GroupName=""MainNav"" Content=""🔄 Regeln &amp; Datei"" Style=""{StaticResource NavRadio}"" IsChecked=""True""/>
-        <RadioButton x:Name=""NavLang"" GroupName=""MainNav"" Content=""🌍 Sprache &amp; Texte"" Style=""{StaticResource NavRadio}""/>
-        <RadioButton x:Name=""NavUpdate"" GroupName=""MainNav"" Content=""📡 Update &amp; Kanal"" Style=""{StaticResource NavRadio}""/>
-        <RadioButton x:Name=""NavSystem"" GroupName=""MainNav"" Content=""⚙️ System &amp; Status"" Style=""{StaticResource NavRadio}""/>
-        <RadioButton x:Name=""NavChangelog"" GroupName=""MainNav"" Content=""📜 Changelog"" Style=""{StaticResource NavRadio}""/>
-      </StackPanel>
     </Border>
 
     <!-- MAIN CONTENT -->
