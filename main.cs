@@ -2286,7 +2286,11 @@ public class CPHInline
 
             // --- Header & Navigation ---
             var txtHeaderVersion = (TextBlock)win.FindName("TxtHeaderVersion");
+            var bdChanBadge = (Border)win.FindName("BdChanBadge");
+            var txtChanBadge = (TextBlock)win.FindName("TxtChanBadge");
+            var ellStatusDot = (System.Windows.Shapes.Ellipse)win.FindName("EllStatusDot");
             var txtFooterStatus = (TextBlock)win.FindName("TxtFooterStatus");
+            var btnDefaults = (Button)win.FindName("BtnDefaults");
             var btnSave = (Button)win.FindName("BtnSave");
             var btnClose = (Button)win.FindName("BtnClose");
 
@@ -2348,13 +2352,14 @@ public class CPHInline
             var btnUpdOpenFolder = (Button)win.FindName("BtnUpdOpenFolder");
 
             // --- Tab 4: System & Status ---
-            var bdLiveBadge = (Border)win.FindName("BdLiveBadge");
             var dotLiveBadge = (System.Windows.Shapes.Ellipse)win.FindName("DotLiveBadge");
             var txtLiveBadge = (TextBlock)win.FindName("TxtLiveBadge");
             var txtSysRulesCount = (TextBlock)win.FindName("TxtSysRulesCount");
             var txtSysCacheTime = (TextBlock)win.FindName("TxtSysCacheTime");
             var txtSysActiveFile = (TextBlock)win.FindName("TxtSysActiveFile");
             var txtSysSettingsPath = (TextBlock)win.FindName("TxtSysSettingsPath");
+            var btnReloadSettings = (Button)win.FindName("BtnReloadSettings");
+            var btnOpenGitHub = (Button)win.FindName("BtnOpenGitHub");
             var chkDebugMode = (CheckBox)win.FindName("ChkDebugMode");
             var btnOpenPluginDir = (Button)win.FindName("BtnOpenPluginDir");
             var btnOpenDataDir = (Button)win.FindName("BtnOpenDataDir");
@@ -2374,7 +2379,15 @@ public class CPHInline
             Action<string, string> setStatus = (msg, hexColor) =>
             {
                 txtFooterStatus.Text = msg;
-                try { txtFooterStatus.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hexColor)); } catch { }
+                try
+                {
+                    var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hexColor));
+                    ellStatusDot.Fill = brush;
+                    txtFooterStatus.Foreground = string.Equals(hexColor, "#9A9AB0", StringComparison.OrdinalIgnoreCase)
+                        ? brush
+                        : new SolidColorBrush(Color.FromRgb(0x9A, 0x9A, 0xB0));
+                }
+                catch { }
             };
 
             // Tab 1 Sub-Navigation (Allgemein / Erweitert - Live-Variablen-Editor)
@@ -2631,12 +2644,17 @@ public class CPHInline
                 }
             };
 
-            // Helper: Channel Radio Card border highlight
+            // Helper: Channel Radio Card border highlight & header channel badge
             Action updateChannelCardBorders = () =>
             {
                 bool isDev = rbChanDev.IsChecked == true;
                 bdChanStable.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(isDev ? "#323242" : "#9146FF"));
                 bdChanDev.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(isDev ? "#F59E0B" : "#323242"));
+                bdChanBadge.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(isDev ? "#3A2B12" : "#143222"));
+                bdChanBadge.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(isDev ? "#B47409" : "#22C55E"));
+                txtChanBadge.Text = isDev ? "CHANNEL: DEV" : "CHANNEL: STABLE";
+                txtChanBadge.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(isDev ? "#FBBF24" : "#4ADE80"));
+                win.Title = "String Replace Settings — v" + ScriptVersion + (isDev ? " (DEV)" : " (STABLE)");
             };
 
             // Helper: Load replacements.txt into editor
@@ -3194,16 +3212,28 @@ public class CPHInline
                     cachedPath = _cachedFilePath;
                 }
                 bool active = ruleCount > 0;
-                bdLiveBadge.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(active ? "#142B20" : "#2D2312"));
-                bdLiveBadge.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(active ? "#22C55E" : "#F59E0B"));
-                dotLiveBadge.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString(active ? "#4ADE80" : "#F59E0B"));
-                txtLiveBadge.Text = active ? "BEREIT (" + ruleCount + " Regeln)" : "CACHE LEER";
+                dotLiveBadge.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString(active ? "#22C55E" : "#F59E0B"));
+                txtLiveBadge.Text = active ? "BEREIT" : "CACHE LEER";
                 txtLiveBadge.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(active ? "#4ADE80" : "#FBBF24"));
 
                 txtSysRulesCount.Text = ruleCount.ToString(CultureInfo.InvariantCulture);
                 txtSysCacheTime.Text = cacheTime == DateTime.MinValue ? "Noch nicht geladen" : cacheTime.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture);
                 txtSysActiveFile.Text = string.IsNullOrEmpty(cachedPath) ? ResolveFilePath(settings) : cachedPath;
                 txtSysSettingsPath.Text = GetSettingsFilePath();
+            };
+
+            btnReloadSettings.Click += (s, e) =>
+            {
+                settings = LoadSettings(forceReload: true);
+                populateUiFromSettings();
+                refreshLiveStatus();
+                setStatus("settings.json von Disk neu geladen.", "#22C55E");
+            };
+
+            btnOpenGitHub.Click += (s, e) =>
+            {
+                try { Process.Start(new ProcessStartInfo("https://github.com/" + GitHubRepoOwner + "/" + GitHubRepoName) { UseShellExecute = true }); }
+                catch (Exception ex) { setStatus("Browser konnte nicht geöffnet werden: " + ex.Message, "#EF4444"); }
             };
 
             liveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -3213,7 +3243,14 @@ public class CPHInline
             };
             liveTimer.Start();
 
-            // --- Save & Close ---
+            // --- Defaults, Save & Close ---
+            btnDefaults.Click += (s, e) =>
+            {
+                settings = new StringReplaceSettings();
+                populateUiFromSettings();
+                setStatus("Standardwerte geladen — zum Übernehmen „Speichern“ klicken.", "#F59E0B");
+            };
+
             btnSave.Click += (s, e) =>
             {
                 settings.DefaultFilePath = (txtDefaultFilePath.Text ?? "").Trim();
@@ -3230,11 +3267,11 @@ public class CPHInline
 
                 if (SaveSettings(settings))
                 {
-                    setStatus("Einstellungen gespeichert (Backup erstellt).", "#4ADE80");
+                    setStatus("Einstellungen gespeichert (Backup erstellt).", "#22C55E");
                 }
                 else
                 {
-                    setStatus("Fehler beim Speichern von settings.json!", "#F87171");
+                    setStatus("Fehler beim Speichern von settings.json!", "#EF4444");
                 }
             };
 
@@ -3244,6 +3281,7 @@ public class CPHInline
             populateUiFromSettings();
             if (lstMessages.Items.Count > 0) lstMessages.SelectedIndex = 0;
             refreshLiveStatus();
+            setStatus("Bereit • " + FormatChatSafePath(GetSettingsFilePath(), false), "#22C55E");
 
             win.Show();
             Dispatcher.Run();
@@ -3451,36 +3489,15 @@ public class CPHInline
       </Setter>
     </Style>
 
-    <Style x:Key=""PrimaryButton"" TargetType=""Button"">
-      <Setter Property=""Background"" Value=""#9146FF""/>
-      <Setter Property=""Foreground"" Value=""White""/>
-      <Setter Property=""FontWeight"" Value=""SemiBold""/>
-      <Setter Property=""Padding"" Value=""14,8""/>
-      <Setter Property=""Cursor"" Value=""Hand""/>
-      <Setter Property=""BorderThickness"" Value=""0""/>
-      <Setter Property=""Template"">
-        <Setter.Value>
-          <ControlTemplate TargetType=""Button"">
-            <Border x:Name=""bd"" Background=""{TemplateBinding Background}"" CornerRadius=""6"" Padding=""{TemplateBinding Padding}"">
-              <ContentPresenter HorizontalAlignment=""Center"" VerticalAlignment=""Center""/>
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property=""IsMouseOver"" Value=""True""><Setter TargetName=""bd"" Property=""Background"" Value=""#A970FF""/></Trigger>
-              <Trigger Property=""IsEnabled"" Value=""False""><Setter TargetName=""bd"" Property=""Opacity"" Value=""0.5""/></Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
-
     <Style x:Key=""DarkButton"" TargetType=""Button"">
-      <Setter Property=""Background"" Value=""#2A2A38""/>
-      <Setter Property=""Foreground"" Value=""#F0F0F8""/>
-      <Setter Property=""FontWeight"" Value=""SemiBold""/>
-      <Setter Property=""Padding"" Value=""12,8""/>
-      <Setter Property=""Cursor"" Value=""Hand""/>
-      <Setter Property=""BorderBrush"" Value=""#3D3D52""/>
+      <Setter Property=""Background"" Value=""#272733""/>
+      <Setter Property=""Foreground"" Value=""#E8E8F4""/>
+      <Setter Property=""BorderBrush"" Value=""#3C3C4E""/>
       <Setter Property=""BorderThickness"" Value=""1""/>
+      <Setter Property=""Padding"" Value=""14,7""/>
+      <Setter Property=""FontWeight"" Value=""SemiBold""/>
+      <Setter Property=""FontSize"" Value=""12.5""/>
+      <Setter Property=""Cursor"" Value=""Hand""/>
       <Setter Property=""Template"">
         <Setter.Value>
           <ControlTemplate TargetType=""Button"">
@@ -3488,34 +3505,51 @@ public class CPHInline
               <ContentPresenter HorizontalAlignment=""Center"" VerticalAlignment=""Center""/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property=""IsMouseOver"" Value=""True""><Setter TargetName=""bd"" Property=""Background"" Value=""#353548""/></Trigger>
-              <Trigger Property=""IsEnabled"" Value=""False""><Setter TargetName=""bd"" Property=""Opacity"" Value=""0.5""/></Trigger>
+              <Trigger Property=""IsMouseOver"" Value=""True"">
+                <Setter TargetName=""bd"" Property=""Background"" Value=""#333344""/>
+              </Trigger>
+              <Trigger Property=""IsPressed"" Value=""True"">
+                <Setter TargetName=""bd"" Property=""Opacity"" Value=""0.85""/>
+              </Trigger>
+              <Trigger Property=""IsEnabled"" Value=""False"">
+                <Setter TargetName=""bd"" Property=""Opacity"" Value=""0.45""/>
+              </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
 
-    <Style x:Key=""AmberButton"" TargetType=""Button"">
-      <Setter Property=""Background"" Value=""#B45309""/>
-      <Setter Property=""Foreground"" Value=""White""/>
-      <Setter Property=""FontWeight"" Value=""SemiBold""/>
-      <Setter Property=""Padding"" Value=""12,8""/>
-      <Setter Property=""Cursor"" Value=""Hand""/>
-      <Setter Property=""BorderThickness"" Value=""0""/>
+    <Style x:Key=""PrimaryButton"" TargetType=""Button"" BasedOn=""{StaticResource DarkButton}"">
+      <Setter Property=""Background"" Value=""#9146FF""/>
+      <Setter Property=""BorderBrush"" Value=""#A970FF""/>
+      <Setter Property=""Foreground"" Value=""#FFFFFF""/>
       <Setter Property=""Template"">
         <Setter.Value>
           <ControlTemplate TargetType=""Button"">
-            <Border x:Name=""bd"" Background=""{TemplateBinding Background}"" CornerRadius=""6"" Padding=""{TemplateBinding Padding}"">
+            <Border x:Name=""bd"" Background=""{TemplateBinding Background}"" BorderBrush=""{TemplateBinding BorderBrush}"" BorderThickness=""1"" CornerRadius=""6"" Padding=""{TemplateBinding Padding}"">
               <ContentPresenter HorizontalAlignment=""Center"" VerticalAlignment=""Center""/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property=""IsMouseOver"" Value=""True""><Setter TargetName=""bd"" Property=""Background"" Value=""#D97706""/></Trigger>
-              <Trigger Property=""IsEnabled"" Value=""False""><Setter TargetName=""bd"" Property=""Opacity"" Value=""0.5""/></Trigger>
+              <Trigger Property=""IsMouseOver"" Value=""True"">
+                <Setter TargetName=""bd"" Property=""Background"" Value=""#A970FF""/>
+              </Trigger>
+              <Trigger Property=""IsPressed"" Value=""True"">
+                <Setter TargetName=""bd"" Property=""Background"" Value=""#772CE8""/>
+              </Trigger>
+              <Trigger Property=""IsEnabled"" Value=""False"">
+                <Setter TargetName=""bd"" Property=""Opacity"" Value=""0.45""/>
+              </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
+    </Style>
+
+    <Style x:Key=""AmberButton"" TargetType=""Button"" BasedOn=""{StaticResource DarkButton}"">
+      <Setter Property=""Background"" Value=""#2E2414""/>
+      <Setter Property=""BorderBrush"" Value=""#F59E0B""/>
+      <Setter Property=""Foreground"" Value=""#FCD34D""/>
     </Style>
 
     <Style x:Key=""NavButton"" TargetType=""Button"">
@@ -3523,8 +3557,8 @@ public class CPHInline
       <Setter Property=""Foreground"" Value=""#9A9AB0""/>
       <Setter Property=""BorderThickness"" Value=""0,0,0,2""/>
       <Setter Property=""BorderBrush"" Value=""Transparent""/>
-      <Setter Property=""Padding"" Value=""14,10""/>
-      <Setter Property=""FontSize"" Value=""13""/>
+      <Setter Property=""Padding"" Value=""13,10""/>
+      <Setter Property=""FontSize"" Value=""12.5""/>
       <Setter Property=""FontWeight"" Value=""Medium""/>
       <Setter Property=""Cursor"" Value=""Hand""/>
       <Setter Property=""Template"">
@@ -3689,40 +3723,48 @@ public class CPHInline
     </Style>
   </Window.Resources>
 
-  <DockPanel>
+  <DockPanel LastChildFill=""True"">
     <!-- HEADER -->
-    <Border DockPanel.Dock=""Top"" Background=""{StaticResource BgHeader}"" BorderBrush=""#282836"" BorderThickness=""0,0,0,1"" Padding=""18,12"">
-      <DockPanel>
-        <StackPanel Orientation=""Horizontal"" VerticalAlignment=""Center"">
-          <TextBlock Text=""🔄 String Replace"" FontSize=""17"" FontWeight=""Bold"" Foreground=""#F0F0F8""/>
-          <Border Background=""#2D2147"" CornerRadius=""4"" Padding=""7,2"" Margin=""10,0,0,0"" VerticalAlignment=""Center"">
-            <TextBlock x:Name=""TxtHeaderVersion"" Text=""v2.0.0-dev"" FontSize=""11"" FontWeight=""SemiBold"" Foreground=""#C4B5FD""/>
-          </Border>
-        </StackPanel>
-        <TextBlock DockPanel.Dock=""Right"" Text=""Streamer.bot Plugin Settings"" FontSize=""12"" Foreground=""#7E7E98"" VerticalAlignment=""Center""/>
-      </DockPanel>
+    <Border DockPanel.Dock=""Top"" Background=""{StaticResource BgHeader}"" BorderBrush=""#323242"" BorderThickness=""0,0,0,1"" Padding=""18,10"">
+      <StackPanel Orientation=""Horizontal"" VerticalAlignment=""Center"">
+        <TextBlock Text=""🔄 String Replace Settings"" FontSize=""15"" FontWeight=""Bold"" Foreground=""#F5F5FF"" VerticalAlignment=""Center""/>
+        <Border Background=""#2E2248"" BorderBrush=""#6B3FA0"" BorderThickness=""1"" CornerRadius=""10"" Padding=""9,2"" Margin=""12,0,0,0"" VerticalAlignment=""Center"">
+          <TextBlock x:Name=""TxtHeaderVersion"" Text=""v2.0.0-dev"" Foreground=""#C49BFF"" FontSize=""11"" FontWeight=""Bold""/>
+        </Border>
+        <Border x:Name=""BdChanBadge"" Background=""#3A2B12"" BorderBrush=""#B47409"" BorderThickness=""1"" CornerRadius=""10"" Padding=""9,2"" Margin=""8,0,0,0"" VerticalAlignment=""Center"">
+          <TextBlock x:Name=""TxtChanBadge"" Text=""CHANNEL: DEV"" Foreground=""#FBBF24"" FontSize=""11"" FontWeight=""Bold""/>
+        </Border>
+      </StackPanel>
     </Border>
 
     <!-- TOP NAVIGATION -->
-    <Border DockPanel.Dock=""Top"" Background=""{StaticResource BgNav}"" BorderBrush=""#282836"" BorderThickness=""0,0,0,1"" Padding=""12,0"">
+    <Border DockPanel.Dock=""Top"" Background=""{StaticResource BgNav}"" BorderBrush=""#323242"" BorderThickness=""0,0,0,1"" Padding=""12,0"">
       <StackPanel Orientation=""Horizontal"">
-        <Button x:Name=""NavBtn0"" Content=""🔄 Regeln &amp; Datei"" Style=""{StaticResource NavButton}""/>
-        <Button x:Name=""NavBtn1"" Content=""🌍 Sprache &amp; Texte"" Style=""{StaticResource NavButton}""/>
-        <Button x:Name=""NavBtn2"" Content=""📡 Update &amp; Kanal"" Style=""{StaticResource NavButton}""/>
-        <Button x:Name=""NavBtn3"" Content=""⚙️ System &amp; Status"" Style=""{StaticResource NavButton}""/>
-        <Button x:Name=""NavBtn4"" Content=""📜 Changelog"" Style=""{StaticResource NavButton}""/>
+        <Button x:Name=""NavBtn0"" Content=""1. Regeln &amp; Datei"" Style=""{StaticResource NavButton}""/>
+        <Button x:Name=""NavBtn1"" Content=""2. Sprache &amp; Texte"" Style=""{StaticResource NavButton}""/>
+        <Button x:Name=""NavBtn2"" Content=""3. Update &amp; Kanal"" Style=""{StaticResource NavButton}""/>
+        <Button x:Name=""NavBtn3"" Content=""4. System &amp; Status"" Style=""{StaticResource NavButton}""/>
+        <Button x:Name=""NavBtn4"" Content=""5. Changelog"" Style=""{StaticResource NavButton}""/>
       </StackPanel>
     </Border>
 
     <!-- FOOTER -->
-    <Border DockPanel.Dock=""Bottom"" Background=""{StaticResource BgHeader}"" BorderBrush=""#282836"" BorderThickness=""0,1,0,0"" Padding=""18,10"">
-      <DockPanel>
-        <StackPanel DockPanel.Dock=""Right"" Orientation=""Horizontal"">
-          <Button x:Name=""BtnSave"" Content=""💾 Speichern"" Style=""{StaticResource PrimaryButton}"" Margin=""0,0,8,0""/>
-          <Button x:Name=""BtnClose"" Content=""Schließen"" Style=""{StaticResource DarkButton}""/>
+    <Border DockPanel.Dock=""Bottom"" Background=""{StaticResource BgHeader}"" BorderBrush=""#323242"" BorderThickness=""0,1,0,0"" Padding=""18,10"">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width=""*""/>
+          <ColumnDefinition Width=""Auto""/>
+        </Grid.ColumnDefinitions>
+        <StackPanel Orientation=""Horizontal"" VerticalAlignment=""Center"">
+          <Ellipse x:Name=""EllStatusDot"" Width=""8"" Height=""8"" Fill=""#22C55E"" Margin=""0,0,8,0""/>
+          <TextBlock x:Name=""TxtFooterStatus"" Text=""Bereit."" Foreground=""{StaticResource TextMuted}"" FontSize=""12"" VerticalAlignment=""Center""/>
         </StackPanel>
-        <TextBlock x:Name=""TxtFooterStatus"" Text=""Bereit."" Foreground=""#9A9AB0"" VerticalAlignment=""Center"" FontSize=""12.5""/>
-      </DockPanel>
+        <StackPanel Grid.Column=""1"" Orientation=""Horizontal"">
+          <Button x:Name=""BtnDefaults"" Content=""↺ Standardwerte"" Style=""{StaticResource DarkButton}"" Margin=""0,0,8,0""/>
+          <Button x:Name=""BtnClose"" Content=""Abbrechen"" Style=""{StaticResource DarkButton}"" Margin=""0,0,8,0""/>
+          <Button x:Name=""BtnSave"" Content=""💾 Speichern"" Style=""{StaticResource PrimaryButton}""/>
+        </StackPanel>
+      </Grid>
     </Border>
 
     <!-- MAIN CONTENT -->
@@ -4058,17 +4100,15 @@ public class CPHInline
             <DockPanel LastChildFill=""False"">
               <StackPanel DockPanel.Dock=""Top"">
                 <DockPanel Margin=""0,0,0,8"">
-                  <Border x:Name=""BdLiveBadge"" DockPanel.Dock=""Right"" Background=""#142B20"" BorderBrush=""#22C55E"" BorderThickness=""1"" CornerRadius=""12"" Padding=""10,4"">
-                    <StackPanel Orientation=""Horizontal"" VerticalAlignment=""Center"">
-                      <Ellipse x:Name=""DotLiveBadge"" Width=""8"" Height=""8"" Fill=""#4ADE80"" Margin=""0,0,6,0""/>
-                      <TextBlock x:Name=""TxtLiveBadge"" Text=""BEREIT"" FontSize=""11"" FontWeight=""Bold"" Foreground=""#4ADE80""/>
-                    </StackPanel>
-                  </Border>
-                  <TextBlock Text=""📊 LIVE-STATUS (1s AUTO-REFRESH)"" Style=""{StaticResource SectionTitle}"" Margin=""0"" VerticalAlignment=""Center""/>
+                  <TextBlock Text=""📡 LIVE-STATUS &amp; WARTUNG (1s AUTO-REFRESH)"" Foreground=""#D7C2FF"" FontWeight=""Bold"" FontSize=""12.5"" VerticalAlignment=""Center""/>
+                  <StackPanel DockPanel.Dock=""Right"" Orientation=""Horizontal"" HorizontalAlignment=""Right"" VerticalAlignment=""Center"">
+                    <Ellipse x:Name=""DotLiveBadge"" Width=""8"" Height=""8"" Fill=""#22C55E"" Margin=""0,0,6,0""/>
+                    <TextBlock x:Name=""TxtLiveBadge"" Text=""BEREIT"" Foreground=""#4ADE80"" FontSize=""11.5"" FontWeight=""Bold""/>
+                  </StackPanel>
                 </DockPanel>
                 <Border Height=""1"" Background=""#30303E"" Margin=""0,0,0,12""/>
 
-                <Border Background=""#17171E"" BorderBrush=""#3E3E54"" BorderThickness=""1"" CornerRadius=""6"" Padding=""12,10"">
+                <Border Background=""#17171E"" BorderBrush=""#3E3E54"" BorderThickness=""1"" CornerRadius=""6"" Padding=""12,10"" Margin=""0,0,0,14"">
                   <Grid>
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width=""145""/>
@@ -4090,6 +4130,9 @@ public class CPHInline
                     <TextBlock Grid.Row=""3"" Grid.Column=""1"" x:Name=""TxtSysSettingsPath"" Text=""-"" TextWrapping=""Wrap""/>
                   </Grid>
                 </Border>
+
+                <Button x:Name=""BtnReloadSettings"" Content=""🔄 settings.json von Disk neu laden"" Style=""{StaticResource DarkButton}"" Margin=""0,0,0,9""/>
+                <Button x:Name=""BtnOpenGitHub"" Content=""🌐 GitHub-Repository öffnen"" Style=""{StaticResource DarkButton}""/>
               </StackPanel>
 
               <TextBlock DockPanel.Dock=""Bottom"" Text=""Hinweis: Änderungen werden nach Klick auf „Speichern“ sofort von allen laufenden Actions übernommen."" Foreground=""#9A9AB0"" FontSize=""11"" TextWrapping=""Wrap""/>
