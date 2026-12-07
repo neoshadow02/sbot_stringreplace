@@ -138,7 +138,7 @@ def make_exec_method(method: str, guid: str, index: int, parent_id=None):
     }
 
 
-def make_action(action_id: str, name: str, sub_actions: list, triggers: list = None, group: str = "[HELPERS]"):
+def make_action(action_id: str, name: str, sub_actions: list, triggers: list = None, group: str = "[sbot_stringreplace] String Replace"):
     return {
         "id": action_id,
         "queue": "00000000-0000-0000-0000-000000000000",
@@ -156,7 +156,7 @@ def make_action(action_id: str, name: str, sub_actions: list, triggers: list = N
     }
 
 
-def make_command(cmd_id: str, command_text: str, group: str = "[HELPERS]"):
+def make_command(cmd_id: str, command_text: str, group: str = "[sbot_stringreplace] String Replace"):
     return {
         "id": cmd_id,
         "name": command_text,
@@ -195,7 +195,8 @@ def make_command_trigger(cmd_id: str, trig_id: str):
 def build_core_action(bytecode_b64: str):
     return make_action(
         action_id=CORE_ACTION_ID,
-        name="[String Replace] [Code]",
+        name="[String Replace] - Core - Main Engine",
+        group="[sbot_stringreplace] String Replace - Core",
         sub_actions=[
             {
                 "name": "[HELPERS] String Replace",
@@ -234,7 +235,8 @@ def build_export_objects(main_cs_bytes: bytes, version: str):
     # 1. Settings - Config
     settings_config_action = make_action(
         action_id=settings_config_action_id,
-        name="[String Replace] Settings - Config",
+        name="[String Replace] - Settings GUI - Legacy Config",
+        group="[sbot_stringreplace] String Replace - Settings GUI",
         sub_actions=[
             make_comment(
                 "String Replace Settings: Configure Update-Checker and default replacements.txt path.",
@@ -299,7 +301,8 @@ def build_export_objects(main_cs_bytes: bytes, version: str):
 
     settings_lang_action = make_action(
         action_id=settings_lang_action_id,
-        name="[String Replace] Settings - Language",
+        name="[String Replace] - Settings GUI - Legacy Language",
+        group="[sbot_stringreplace] String Replace - Settings GUI",
         sub_actions=[
             make_comment(
                 "Available Built-in Languages: custom, de (German), en (English), es (Spanish), fr (French), pt-br (Portuguese), tr (Turkish), nl (Dutch), pl (Polish)",
@@ -330,7 +333,8 @@ def build_export_objects(main_cs_bytes: bytes, version: str):
     # 3. Update Check Action (!strReplaceUpdate - Broadcaster only)
     update_check_action = make_action(
         action_id=update_check_action_id,
-        name="[String Replace] Update Check",
+        name="[String Replace] - Core - Update Check (!strReplaceUpdate)",
+        group="[sbot_stringreplace] String Replace - Core",
         triggers=[make_command_trigger(cmd_update_id, stable_guid("trig:cmd-update"))],
         sub_actions=[
             make_run_action(settings_config_action_id, stable_guid("sa:upd-run-cfg"), 0),
@@ -342,7 +346,8 @@ def build_export_objects(main_cs_bytes: bytes, version: str):
     # 4. Get Update Action (!strReplaceGetUpdate [force] [full] - Broadcaster only)
     get_update_action = make_action(
         action_id=get_update_action_id,
-        name="[String Replace] Get Update",
+        name="[String Replace] - Core - Update Download (!strReplaceGetUpdate)",
+        group="[sbot_stringreplace] String Replace - Core",
         triggers=[make_command_trigger(cmd_get_update_id, stable_guid("trig:cmd-get-update"))],
         sub_actions=[
             make_run_action(settings_config_action_id, stable_guid("sa:getupd-run-cfg"), 0),
@@ -354,7 +359,8 @@ def build_export_objects(main_cs_bytes: bytes, version: str):
     # 5. Startup Update Check Action (optional Streamer.bot Started trigger)
     startup_update_action = make_action(
         action_id=startup_update_action_id,
-        name="[String Replace] Startup Update Check",
+        name="[String Replace] - Core - Startup Update Check",
+        group="[sbot_stringreplace] String Replace - Core",
         triggers=[],
         sub_actions=[
             make_comment(
@@ -372,7 +378,8 @@ def build_export_objects(main_cs_bytes: bytes, version: str):
     # 6. Preserved Example Actions (exact original GUIDs)
     example_single_action = make_action(
         action_id=EXAMPLE_SINGLE_ACTION_ID,
-        name="[String Replace] [EXAMPLE] Filter Sub-Action (single)",
+        name="[String Replace] - Filter Sub-Action (single)",
+        group="[sbot_stringreplace] String Replace - Examples",
         triggers=[
             {
                 "variables": {},
@@ -403,7 +410,8 @@ def build_export_objects(main_cs_bytes: bytes, version: str):
 
     example_dict_action = make_action(
         action_id=EXAMPLE_DICT_ACTION_ID,
-        name="[String Replace] [EXAMPLE] Dictionary",
+        name="[String Replace] - Dictionary",
+        group="[sbot_stringreplace] String Replace - Examples",
         triggers=[],
         sub_actions=[
             make_comment(
@@ -432,7 +440,8 @@ def build_export_objects(main_cs_bytes: bytes, version: str):
 
     example_multi_action = make_action(
         action_id=EXAMPLE_MULTI_ACTION_ID,
-        name="[String Replace] [EXAMPLE] Filter Sub-Action (multi)",
+        name="[String Replace] - Filter Sub-Action (multi)",
+        group="[sbot_stringreplace] String Replace - Examples",
         triggers=[],
         sub_actions=[
             make_set_arg(
@@ -454,7 +463,8 @@ def build_export_objects(main_cs_bytes: bytes, version: str):
 
     settings_open_gui_action = make_action(
         action_id="a9f4c2d1-7e83-4b5a-9c61-3d2e8f4a1b90",
-        name="[String Replace] Settings - Open GUI",
+        name="[String Replace] - Settings GUI - Open GUI",
+        group="[sbot_stringreplace] String Replace - Settings GUI",
         triggers=[
             {
                 "variables": {},
