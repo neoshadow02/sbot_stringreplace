@@ -2069,13 +2069,7 @@ public class CPHInline
             _cachedSettings = normalized;
             _cachedSettingsWriteUtc = File.GetLastWriteTimeUtc(settingsPath);
 
-            // Relevante GlobalVars synchron halten
-            SetVar(VarLanguage, normalized.Language);
-            SetVar(VarCheckForUpdates, normalized.CheckForUpdates ? "true" : "false");
-            SetVar(VarUpdateNotifyChat, normalized.UpdateNotifyChat ? "true" : "false");
-            SetVar(VarUpdateChannel, normalized.UpdateChannel);
-            if (!string.IsNullOrWhiteSpace(normalized.DefaultFilePath))
-                SetVar(VarDefaultFilePath, normalized.DefaultFilePath);
+            ApplySettingsToRuntimeGlobals(normalized);
 
             return true;
         }
@@ -2084,6 +2078,17 @@ public class CPHInline
             CPH.LogError($"{LogTag} Failed to save settings.json: {SanitizeLogText(ex.Message)}");
             return false;
         }
+    }
+
+    private void ApplySettingsToRuntimeGlobals(StringReplaceSettings normalized)
+    {
+        if (normalized == null) return;
+        SetVar(VarLanguage, normalized.Language);
+        SetVar(VarCheckForUpdates, normalized.CheckForUpdates ? "true" : "false");
+        SetVar(VarUpdateNotifyChat, normalized.UpdateNotifyChat ? "true" : "false");
+        SetVar(VarUpdateChannel, normalized.UpdateChannel);
+        if (!string.IsNullOrWhiteSpace(normalized.DefaultFilePath))
+            SetVar(VarDefaultFilePath, normalized.DefaultFilePath);
     }
 
     // =========================================================================
@@ -2531,6 +2536,48 @@ public class CPHInline
                 loadSelectedPluginVarIntoEditor();
             };
 
+            var svTab1Sub0 = (ScrollViewer)win.FindName("Tab1SubPanel0");
+            var wpTab1Wrap0 = (WrapPanel)win.FindName("Tab1Wrap0");
+
+            Action<ScrollViewer, WrapPanel> resizeFluidCards = delegate(ScrollViewer sv, WrapPanel wp)
+            {
+                if (sv == null || wp == null) return;
+                double sbAllowance = sv.ComputedVerticalScrollBarVisibility == Visibility.Visible ? 16.0 : 4.0;
+                double avail = Math.Floor(sv.ActualWidth - sbAllowance);
+                if (avail <= 40) return;
+                const double gap = 14.0;
+                int childCount = wp.Children.Count;
+                int maxCols = avail >= 1240 && childCount >= 3 ? 3 : (avail >= 760 && childCount >= 2 ? 2 : 1);
+                double cardW = Math.Floor((avail - (maxCols - 1) * gap) / maxCols);
+                if (cardW < 280) cardW = 280;
+                wp.Width = avail;
+                for (int ci = 0; ci < childCount; ci++)
+                {
+                    FrameworkElement fe = wp.Children[ci] as FrameworkElement;
+                    if (fe == null) continue;
+                    bool isLastInRow = ((ci + 1) % maxCols == 0) || (maxCols == 1);
+                    fe.Width = cardW;
+                    fe.Margin = new Thickness(0, 0, isLastInRow ? 0 : gap, gap);
+                }
+            };
+            Action<ScrollViewer, WrapPanel> scheduleFluidResize = delegate(ScrollViewer sv, WrapPanel wp)
+            {
+                resizeFluidCards(sv, wp);
+                win.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, (Action)delegate { resizeFluidCards(sv, wp); });
+            };
+
+            if (svTab1Sub0 != null && wpTab1Wrap0 != null)
+            {
+                svTab1Sub0.SizeChanged += delegate { scheduleFluidResize(svTab1Sub0, wpTab1Wrap0); };
+                svTab1Sub0.ScrollChanged += delegate(object s, ScrollChangedEventArgs e)
+                {
+                    if (Math.Abs(e.ViewportWidthChange) > 0.1)
+                        scheduleFluidResize(svTab1Sub0, wpTab1Wrap0);
+                };
+                win.SizeChanged += delegate { scheduleFluidResize(svTab1Sub0, wpTab1Wrap0); };
+                win.Loaded += delegate { scheduleFluidResize(svTab1Sub0, wpTab1Wrap0); };
+            }
+
             Action<int> selectTab1Sub = delegate(int idx)
             {
                 for (int i = 0; i < tab1SubPanels.Length; i++)
@@ -2541,6 +2588,7 @@ public class CPHInline
                     tab1SubBtns[i].BorderBrush = active ? tab1Brush(145, 70, 255) : tab1Brush(66, 66, 86);
                     tab1SubBtns[i].Foreground = active ? tab1Brush(215, 194, 255) : tab1Brush(220, 220, 235);
                 }
+                if (idx == 0) scheduleFluidResize(svTab1Sub0, wpTab1Wrap0);
                 if (idx == 1) refreshPluginVarsList(true);
             };
             tab1SubBtns[0].Click += delegate { selectTab1Sub(0); };
@@ -3102,6 +3150,18 @@ public class CPHInline
                 }
                 catch (Exception ex) { setStatus("Fehler: " + ex.Message, "#F87171"); }
             };
+            // --- Bidirectional Live Settings Sync (settings.json Watch) ---
+            Func<DateTime> readSettingsWriteUtc = () =>
+            {
+                try
+                {
+                    string p = GetSettingsFilePath();
+                    return File.Exists(p) ? File.GetLastWriteTimeUtc(p) : DateTime.MinValue;
+                }
+                catch { return DateTime.MinValue; }
+            };
+            DateTime lastKnownSettingsWriteUtc = readSettingsWriteUtc();
+
             btnMigrateLegacy.Click += (s, e) =>
             {
                 if (!HasLegacySettings())
@@ -3111,6 +3171,7 @@ public class CPHInline
                 }
                 ApplyLegacySettingsTo(settings);
                 SaveSettings(settings);
+                lastKnownSettingsWriteUtc = readSettingsWriteUtc();
                 populateUiFromSettings();
                 setStatus("Legacy-Einstellungen erfolgreich nach settings.json migriert.", "#4ADE80");
             };
@@ -3255,7 +3316,11 @@ public class CPHInline
             for (int i = 0; i < navBtns.Length; i++)
             {
                 int target = i;
-                navBtns[i].Click += (s, e) => selectTab(target);
+                navBtns[i].Click += (s, e) =>
+                {
+                    selectTab(target);
+                    if (target == 0) scheduleFluidResize(svTab1Sub0, wpTab1Wrap0);
+                };
             }
             selectTab(0);
 
@@ -3285,6 +3350,8 @@ public class CPHInline
             btnReloadSettings.Click += (s, e) =>
             {
                 settings = LoadSettings(forceReload: true);
+                lastKnownSettingsWriteUtc = readSettingsWriteUtc();
+                ApplySettingsToRuntimeGlobals(settings);
                 populateUiFromSettings();
                 refreshLiveStatus();
                 setStatus("settings.json von Disk neu geladen.", "#22C55E");
@@ -3299,16 +3366,44 @@ public class CPHInline
             liveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             liveTimer.Tick += (s, e) =>
             {
-                if (!isWindowClosed) refreshLiveStatus();
+                if (isWindowClosed) return;
+                DateTime diskWriteUtc = readSettingsWriteUtc();
+                if (diskWriteUtc != DateTime.MinValue && diskWriteUtc != lastKnownSettingsWriteUtc)
+                {
+                    lastKnownSettingsWriteUtc = diskWriteUtc;
+                    settings = LoadSettings(forceReload: true);
+                    ApplySettingsToRuntimeGlobals(settings);
+                    populateUiFromSettings();
+                    setStatus("🔄 settings.json extern aktualisiert — live synchronisiert.", "#4ADE80");
+                }
+                refreshLiveStatus();
             };
             liveTimer.Start();
 
             // --- Defaults, Save & Close ---
             btnDefaults.Click += (s, e) =>
             {
+                MessageBoxResult confirm = MessageBox.Show(
+                    win,
+                    "Alle Einstellungen auf Standardwerte zurücksetzen?\n\nEin automatisches Backup der aktuellen settings.json wird vorher angelegt und die Standardwerte werden sofort gespeichert.",
+                    "Standardwerte wiederherstellen",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+                if (confirm != MessageBoxResult.Yes) return;
+
                 settings = new StringReplaceSettings();
-                populateUiFromSettings();
-                setStatus("Standardwerte geladen — zum Übernehmen „Speichern“ klicken.", "#F59E0B");
+                if (SaveSettings(settings))
+                {
+                    lastKnownSettingsWriteUtc = readSettingsWriteUtc();
+                    populateUiFromSettings();
+                    refreshLiveStatus();
+                    setStatus("↺ Standardwerte gespeichert & live synchronisiert (Backup erstellt).", "#4ADE80");
+                }
+                else
+                {
+                    populateUiFromSettings();
+                    setStatus("Fehler beim Speichern der Standardwerte!", "#EF4444");
+                }
             };
 
             btnSave.Click += (s, e) =>
@@ -3327,6 +3422,7 @@ public class CPHInline
 
                 if (SaveSettings(settings))
                 {
+                    lastKnownSettingsWriteUtc = readSettingsWriteUtc();
                     setStatus("Einstellungen gespeichert (Backup erstellt).", "#22C55E");
                 }
                 else
@@ -3872,72 +3968,70 @@ public class CPHInline
           </WrapPanel>
         </Border>
 
-        <!-- TAB 1 SUBMENÜ 0: ALLGEMEIN (FLUID-KACHEL-LAYOUT) -->
-        <Grid x:Name=""Tab1SubPanel0"" Grid.Row=""2"" Visibility=""Visible"">
-          <ScrollViewer VerticalScrollBarVisibility=""Auto"" HorizontalScrollBarVisibility=""Disabled"">
-            <WrapPanel>
-              <Border Style=""{StaticResource CardStyle}"" Width=""430"" VerticalAlignment=""Top"" Margin=""0,0,14,14"">
-                <StackPanel>
-                  <TextBlock Text=""📂 STANDARD-REGELDATEI &amp; VERARBEITUNG"" Style=""{StaticResource SectionTitle}""/>
-                  <TextBlock Text=""Standard-Dateipfad (leer = plugins\sbot_stringreplace\data\replacements.txt):"" Foreground=""#9A9AB0"" FontSize=""12"" TextWrapping=""Wrap"" Margin=""0,0,0,4""/>
-                  <DockPanel Margin=""0,0,0,12"">
-                    <Button x:Name=""BtnReloadCache"" DockPanel.Dock=""Right"" Content=""🔄 Cache"" Style=""{StaticResource DarkButton}"" Padding=""10,6"" Margin=""6,0,0,0""/>
-                    <Button x:Name=""BtnOpenReplacementsFile"" DockPanel.Dock=""Right"" Content=""📄 Öffnen"" Style=""{StaticResource DarkButton}"" Padding=""10,6"" Margin=""6,0,0,0""/>
-                    <TextBox x:Name=""TxtDefaultFilePath""/>
-                  </DockPanel>
-                  <Grid Margin=""0,0,0,10"">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width=""*""/>
-                      <ColumnDefinition Width=""12""/>
-                      <ColumnDefinition Width=""*""/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column=""0"">
-                      <TextBlock Text=""Max. Eingabelänge (Zeichen):"" Foreground=""#9A9AB0"" FontSize=""12"" Margin=""0,0,0,4""/>
-                      <TextBox x:Name=""TxtMaxInputLength""/>
-                    </StackPanel>
-                    <StackPanel Grid.Column=""2"">
-                      <TextBlock Text=""Cache-TTL (Sekunden):"" Foreground=""#9A9AB0"" FontSize=""12"" Margin=""0,0,0,4""/>
-                      <TextBox x:Name=""TxtCacheTtlSeconds""/>
-                    </StackPanel>
-                  </Grid>
-                  <CheckBox x:Name=""ChkCollapseWhitespace"" Margin=""0,4,0,8"">
-                    <TextBlock Text=""Mehrfache Leerzeichen automatisch auf ein einzelnes Leerzeichen bereinigen"" TextWrapping=""Wrap""/>
-                  </CheckBox>
-                  <CheckBox x:Name=""ChkAutoCreateDefaultFile"">
-                    <TextBlock Text=""Standard-replacements.txt automatisch anlegen, falls nicht vorhanden"" TextWrapping=""Wrap""/>
-                  </CheckBox>
-                </StackPanel>
-              </Border>
-
-              <Border Style=""{StaticResource CardStyle}"" Width=""430"" VerticalAlignment=""Top"" Margin=""0,0,14,14"">
-                <StackPanel>
-                  <DockPanel Margin=""0,0,0,8"">
-                    <TextBlock x:Name=""TxtRulesCount"" DockPanel.Dock=""Right"" Text=""0 aktive Regeln"" Foreground=""#4ADE80"" FontSize=""12"" VerticalAlignment=""Center""/>
-                    <TextBlock Text=""📝 REGEL-EDITOR (replacements.txt)"" Style=""{StaticResource SectionTitle}"" Margin=""0""/>
-                  </DockPanel>
-                  <TextBox x:Name=""TxtRulesEditor"" AcceptsReturn=""True"" VerticalContentAlignment=""Top"" Height=""170"" FontFamily=""Consolas"" FontSize=""12"" VerticalScrollBarVisibility=""Auto"" HorizontalScrollBarVisibility=""Auto"" TextWrapping=""NoWrap"" Margin=""0,0,0,10""/>
-                  <StackPanel Orientation=""Horizontal"">
-                    <Button x:Name=""BtnSaveRules"" Content=""💾 Regeln speichern"" Style=""{StaticResource PrimaryButton}"" Margin=""0,0,8,0""/>
-                    <Button x:Name=""BtnReloadRulesEditor"" Content=""🔄 Neu laden"" Style=""{StaticResource DarkButton}""/>
+        <!-- TAB 1 SUBMENÜ 0: ALLGEMEIN (100%-FLUID-KACHEL-LAYOUT) -->
+        <ScrollViewer x:Name=""Tab1SubPanel0"" Grid.Row=""2"" Visibility=""Visible"" VerticalScrollBarVisibility=""Auto"" HorizontalScrollBarVisibility=""Disabled"">
+          <WrapPanel x:Name=""Tab1Wrap0"">
+            <Border Style=""{StaticResource CardStyle}"" VerticalAlignment=""Top"">
+              <StackPanel>
+                <TextBlock Text=""📂 STANDARD-REGELDATEI &amp; VERARBEITUNG"" Style=""{StaticResource SectionTitle}""/>
+                <TextBlock Text=""Standard-Dateipfad (leer = plugins\sbot_stringreplace\data\replacements.txt):"" Foreground=""#9A9AB0"" FontSize=""12"" TextWrapping=""Wrap"" Margin=""0,0,0,4""/>
+                <DockPanel Margin=""0,0,0,12"">
+                  <Button x:Name=""BtnReloadCache"" DockPanel.Dock=""Right"" Content=""🔄 Cache"" Style=""{StaticResource DarkButton}"" Padding=""10,6"" Margin=""6,0,0,0""/>
+                  <Button x:Name=""BtnOpenReplacementsFile"" DockPanel.Dock=""Right"" Content=""📄 Öffnen"" Style=""{StaticResource DarkButton}"" Padding=""10,6"" Margin=""6,0,0,0""/>
+                  <TextBox x:Name=""TxtDefaultFilePath""/>
+                </DockPanel>
+                <Grid Margin=""0,0,0,10"">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width=""*""/>
+                    <ColumnDefinition Width=""12""/>
+                    <ColumnDefinition Width=""*""/>
+                  </Grid.ColumnDefinitions>
+                  <StackPanel Grid.Column=""0"">
+                    <TextBlock Text=""Max. Eingabelänge (Zeichen):"" Foreground=""#9A9AB0"" FontSize=""12"" Margin=""0,0,0,4""/>
+                    <TextBox x:Name=""TxtMaxInputLength""/>
                   </StackPanel>
-                </StackPanel>
-              </Border>
+                  <StackPanel Grid.Column=""2"">
+                    <TextBlock Text=""Cache-TTL (Sekunden):"" Foreground=""#9A9AB0"" FontSize=""12"" Margin=""0,0,0,4""/>
+                    <TextBox x:Name=""TxtCacheTtlSeconds""/>
+                  </StackPanel>
+                </Grid>
+                <CheckBox x:Name=""ChkCollapseWhitespace"" Margin=""0,4,0,8"">
+                  <TextBlock Text=""Mehrfache Leerzeichen automatisch auf ein einzelnes Leerzeichen bereinigen"" TextWrapping=""Wrap""/>
+                </CheckBox>
+                <CheckBox x:Name=""ChkAutoCreateDefaultFile"">
+                  <TextBlock Text=""Standard-replacements.txt automatisch anlegen, falls nicht vorhanden"" TextWrapping=""Wrap""/>
+                </CheckBox>
+              </StackPanel>
+            </Border>
 
-              <Border Style=""{StaticResource CardStyle}"" Width=""430"" VerticalAlignment=""Top"" Margin=""0,0,14,14"">
-                <StackPanel>
-                  <TextBlock Text=""🧪 SCHNELL-TEST (LIVE-SANDBOX)"" Style=""{StaticResource SectionTitle}""/>
-                  <TextBlock Text=""Eingabetext gegen aktive Regeln testen:"" Foreground=""#9A9AB0"" FontSize=""12"" Margin=""0,0,0,4""/>
-                  <DockPanel Margin=""0,0,0,8"">
-                    <Button x:Name=""BtnRunTest"" DockPanel.Dock=""Right"" Content=""▶️ Testen"" Style=""{StaticResource PrimaryButton}"" Margin=""8,0,0,0""/>
-                    <TextBox x:Name=""TxtTestInput"" Text=""Hallo   Welt! Test-Text...""/>
-                  </DockPanel>
-                  <TextBlock Text=""Ergebnis (%cleanedText%):"" Foreground=""#9A9AB0"" FontSize=""12"" Margin=""0,0,0,4""/>
-                  <TextBox x:Name=""TxtTestOutput"" IsReadOnly=""True"" Foreground=""#4ADE80""/>
+            <Border Style=""{StaticResource CardStyle}"" VerticalAlignment=""Top"">
+              <StackPanel>
+                <DockPanel Margin=""0,0,0,8"">
+                  <TextBlock x:Name=""TxtRulesCount"" DockPanel.Dock=""Right"" Text=""0 aktive Regeln"" Foreground=""#4ADE80"" FontSize=""12"" VerticalAlignment=""Center""/>
+                  <TextBlock Text=""📝 REGEL-EDITOR (replacements.txt)"" Style=""{StaticResource SectionTitle}"" Margin=""0""/>
+                </DockPanel>
+                <TextBox x:Name=""TxtRulesEditor"" AcceptsReturn=""True"" VerticalContentAlignment=""Top"" Height=""170"" FontFamily=""Consolas"" FontSize=""12"" VerticalScrollBarVisibility=""Auto"" HorizontalScrollBarVisibility=""Auto"" TextWrapping=""NoWrap"" Margin=""0,0,0,10""/>
+                <StackPanel Orientation=""Horizontal"">
+                  <Button x:Name=""BtnSaveRules"" Content=""💾 Regeln speichern"" Style=""{StaticResource PrimaryButton}"" Margin=""0,0,8,0""/>
+                  <Button x:Name=""BtnReloadRulesEditor"" Content=""🔄 Neu laden"" Style=""{StaticResource DarkButton}""/>
                 </StackPanel>
-              </Border>
-            </WrapPanel>
-          </ScrollViewer>
-        </Grid>
+              </StackPanel>
+            </Border>
+
+            <Border Style=""{StaticResource CardStyle}"" VerticalAlignment=""Top"">
+              <StackPanel>
+                <TextBlock Text=""🧪 SCHNELL-TEST (LIVE-SANDBOX)"" Style=""{StaticResource SectionTitle}""/>
+                <TextBlock Text=""Eingabetext gegen aktive Regeln testen:"" Foreground=""#9A9AB0"" FontSize=""12"" Margin=""0,0,0,4""/>
+                <DockPanel Margin=""0,0,0,8"">
+                  <Button x:Name=""BtnRunTest"" DockPanel.Dock=""Right"" Content=""▶️ Testen"" Style=""{StaticResource PrimaryButton}"" Margin=""8,0,0,0""/>
+                  <TextBox x:Name=""TxtTestInput"" Text=""Hallo   Welt! Test-Text...""/>
+                </DockPanel>
+                <TextBlock Text=""Ergebnis (%cleanedText%):"" Foreground=""#9A9AB0"" FontSize=""12"" Margin=""0,0,0,4""/>
+                <TextBox x:Name=""TxtTestOutput"" IsReadOnly=""True"" Foreground=""#4ADE80""/>
+              </StackPanel>
+            </Border>
+          </WrapPanel>
+        </ScrollViewer>
         <!-- TAB 1 SUBMENÜ 1: ERWEITERT (LIVE-VARIABLEN-EDITOR) -->
         <Grid x:Name=""Tab1SubPanel1"" Grid.Row=""2"" Visibility=""Collapsed"">
           <Grid.RowDefinitions>
