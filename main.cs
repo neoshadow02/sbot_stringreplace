@@ -3469,10 +3469,11 @@ public class CPHInline
     {
         return @"<Window xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation""
         xmlns:x=""http://schemas.microsoft.com/winfx/2006/xaml""
-        Title=""String Replace – Einstellungen""
-        Width=""940"" Height=""660"" MinWidth=""820"" MinHeight=""560""
+        Title=""String Replace Settings""
+        Width=""980"" Height=""710"" MinWidth=""860"" MinHeight=""620""
         WindowStartupLocation=""CenterScreen""
-        Background=""#1C1C23"" Foreground=""#F0F0F8"" FontFamily=""Segoe UI"">
+        Background=""#1C1C23"" Foreground=""#F0F0F8"" FontFamily=""Segoe UI"" FontSize=""13""
+        UseLayoutRounding=""True"" SnapsToDevicePixels=""True"">
   <Window.Resources>
     <SolidColorBrush x:Key=""BgWindow"" Color=""#1C1C23""/>
     <SolidColorBrush x:Key=""BgHeader"" Color=""#16161C""/>
@@ -3487,25 +3488,30 @@ public class CPHInline
     <SolidColorBrush x:Key=""TextMuted"" Color=""#9A9AB0""/>
 
     <Style TargetType=""ScrollBar"">
-      <Setter Property=""Background"" Value=""#181820""/>
-      <Setter Property=""Width"" Value=""10""/>
-      <Setter Property=""MinWidth"" Value=""10""/>
+      <Setter Property=""Width"" Value=""8""/>
+      <Setter Property=""MinWidth"" Value=""8""/>
+      <Setter Property=""Background"" Value=""#15151C""/>
       <Setter Property=""Template"">
         <Setter.Value>
           <ControlTemplate TargetType=""ScrollBar"">
-            <Grid Background=""#181820"">
+            <Border Background=""#15151C"" CornerRadius=""4"" Margin=""2,0,0,0"">
               <Track x:Name=""PART_Track"" IsDirectionReversed=""True"">
                 <Track.Thumb>
                   <Thumb>
                     <Thumb.Template>
                       <ControlTemplate TargetType=""Thumb"">
-                        <Border Background=""#404056"" CornerRadius=""4"" Margin=""2""/>
+                        <Border x:Name=""thumbBd"" Background=""#3A3A4E"" CornerRadius=""4""/>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property=""IsMouseOver"" Value=""True"">
+                            <Setter TargetName=""thumbBd"" Property=""Background"" Value=""#9146FF""/>
+                          </Trigger>
+                        </ControlTemplate.Triggers>
                       </ControlTemplate>
                     </Thumb.Template>
                   </Thumb>
                 </Track.Thumb>
               </Track>
-            </Grid>
+            </Border>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
@@ -3533,7 +3539,8 @@ public class CPHInline
       <Setter Property=""BorderBrush"" Value=""{StaticResource BorderInput}""/>
       <Setter Property=""BorderThickness"" Value=""1""/>
       <Setter Property=""Padding"" Value=""8,6""/>
-      <Setter Property=""CaretBrush"" Value=""#F0F0F8""/>
+      <Setter Property=""VerticalContentAlignment"" Value=""Center""/>
+      <Setter Property=""CaretBrush"" Value=""#A970FF""/>
       <Setter Property=""Template"">
         <Setter.Value>
           <ControlTemplate TargetType=""TextBox"">
@@ -3543,6 +3550,9 @@ public class CPHInline
             <ControlTemplate.Triggers>
               <Trigger Property=""IsKeyboardFocused"" Value=""True"">
                 <Setter TargetName=""bd"" Property=""BorderBrush"" Value=""#9146FF""/>
+              </Trigger>
+              <Trigger Property=""IsEnabled"" Value=""False"">
+                <Setter TargetName=""bd"" Property=""Opacity"" Value=""0.45""/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -3653,8 +3663,11 @@ public class CPHInline
             <ControlTemplate.Triggers>
               <Trigger Property=""IsChecked"" Value=""True"">
                 <Setter TargetName=""box"" Property=""Background"" Value=""#9146FF""/>
-                <Setter TargetName=""box"" Property=""BorderBrush"" Value=""#9146FF""/>
+                <Setter TargetName=""box"" Property=""BorderBrush"" Value=""#A970FF""/>
                 <Setter TargetName=""chk"" Property=""Visibility"" Value=""Visible""/>
+              </Trigger>
+              <Trigger Property=""IsMouseOver"" Value=""True"">
+                <Setter TargetName=""box"" Property=""BorderBrush"" Value=""#A970FF""/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -3689,33 +3702,43 @@ public class CPHInline
       </Setter>
     </Style>
 
-    <Style TargetType=""ComboBox"">
+    <Style x:Key=""DarkComboBox"" TargetType=""ComboBox"">
       <Setter Property=""Background"" Value=""#17171E""/>
       <Setter Property=""Foreground"" Value=""#F0F0F8""/>
       <Setter Property=""BorderBrush"" Value=""#3A3A4C""/>
       <Setter Property=""BorderThickness"" Value=""1""/>
-      <Setter Property=""Padding"" Value=""8,6""/>
+      <Setter Property=""Padding"" Value=""10,5""/>
+      <Setter Property=""MinHeight"" Value=""32""/>
+      <Setter Property=""Cursor"" Value=""Hand""/>
       <Setter Property=""Template"">
         <Setter.Value>
           <ControlTemplate TargetType=""ComboBox"">
-            <Grid>
-              <ToggleButton Name=""ToggleButton"" Background=""{TemplateBinding Background}"" BorderBrush=""{TemplateBinding BorderBrush}"" BorderThickness=""{TemplateBinding BorderThickness}"" IsChecked=""{Binding Path=IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"" ClickMode=""Press"">
+            <Grid MinHeight=""32"">
+              <ToggleButton x:Name=""ToggleButton"" Focusable=""False"" Background=""{TemplateBinding Background}"" BorderBrush=""{TemplateBinding BorderBrush}"" BorderThickness=""{TemplateBinding BorderThickness}"" IsChecked=""{Binding Path=IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"" ClickMode=""Press"">
                 <ToggleButton.Template>
                   <ControlTemplate TargetType=""ToggleButton"">
-                    <Border Background=""{TemplateBinding Background}"" BorderBrush=""{TemplateBinding BorderBrush}"" BorderThickness=""{TemplateBinding BorderThickness}"" CornerRadius=""5"">
-                      <DockPanel Margin=""8,5"">
-                        <TextBlock DockPanel.Dock=""Right"" Text=""▾"" Foreground=""#9A9AB0"" VerticalAlignment=""Center"" Margin=""6,0,0,0""/>
-                        <ContentPresenter/>
-                      </DockPanel>
+                    <Border x:Name=""bd"" MinHeight=""30"" Background=""{TemplateBinding Background}"" BorderBrush=""{TemplateBinding BorderBrush}"" BorderThickness=""{TemplateBinding BorderThickness}"" CornerRadius=""5"">
+                      <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width=""*""/><ColumnDefinition Width=""28""/></Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column=""1"" Text=""▾"" Foreground=""#A8A8C0"" HorizontalAlignment=""Center"" VerticalAlignment=""Center"" FontSize=""12""/>
+                      </Grid>
                     </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property=""IsMouseOver"" Value=""True"">
+                        <Setter TargetName=""bd"" Property=""BorderBrush"" Value=""#9146FF""/>
+                      </Trigger>
+                      <Trigger Property=""IsChecked"" Value=""True"">
+                        <Setter TargetName=""bd"" Property=""BorderBrush"" Value=""#9146FF""/>
+                      </Trigger>
+                    </ControlTemplate.Triggers>
                   </ControlTemplate>
                 </ToggleButton.Template>
               </ToggleButton>
-              <ContentPresenter Name=""ContentSite"" IsHitTestVisible=""False"" Content=""{TemplateBinding SelectionBoxItem}"" ContentTemplate=""{TemplateBinding SelectionBoxItemTemplate}"" Margin=""10,6,26,6"" VerticalAlignment=""Center"" HorizontalAlignment=""Left""/>
-              <Popup Name=""Popup"" Placement=""Bottom"" IsOpen=""{TemplateBinding IsDropDownOpen}"" AllowsTransparency=""True"" Focusable=""False"" PopupAnimation=""Slide"">
-                <Border Background=""#1C1C26"" BorderBrush=""#3E3E54"" BorderThickness=""1"" CornerRadius=""5"" MinWidth=""{TemplateBinding ActualWidth}"">
-                  <ScrollViewer MaxHeight=""220"">
-                    <StackPanel IsItemsHost=""True""/>
+              <ContentPresenter x:Name=""ContentSite"" IsHitTestVisible=""False"" Content=""{TemplateBinding SelectionBoxItem}"" ContentTemplate=""{TemplateBinding SelectionBoxItemTemplate}"" Margin=""10,4,26,4"" VerticalAlignment=""Center"" HorizontalAlignment=""Left""/>
+              <Popup x:Name=""Popup"" Placement=""Bottom"" IsOpen=""{TemplateBinding IsDropDownOpen}"" AllowsTransparency=""True"" Focusable=""False"" PopupAnimation=""Slide"">
+                <Border MinWidth=""{TemplateBinding ActualWidth}"" MaxHeight=""240"" Background=""#1C1C23"" BorderBrush=""#52526B"" BorderThickness=""1"" CornerRadius=""6"" Margin=""0,2,0,0"" Padding=""2"">
+                  <ScrollViewer VerticalScrollBarVisibility=""Auto"">
+                    <ItemsPresenter/>
                   </ScrollViewer>
                 </Border>
               </Popup>
@@ -3725,10 +3748,13 @@ public class CPHInline
       </Setter>
     </Style>
 
+    <Style TargetType=""ComboBox"" BasedOn=""{StaticResource DarkComboBox}""/>
+
     <Style TargetType=""ComboBoxItem"">
       <Setter Property=""Foreground"" Value=""#F0F0F8""/>
-      <Setter Property=""Background"" Value=""Transparent""/>
+      <Setter Property=""Background"" Value=""#1C1C23""/>
       <Setter Property=""Padding"" Value=""10,6""/>
+      <Setter Property=""Cursor"" Value=""Hand""/>
       <Setter Property=""Template"">
         <Setter.Value>
           <ControlTemplate TargetType=""ComboBoxItem"">
@@ -3736,7 +3762,8 @@ public class CPHInline
               <ContentPresenter/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property=""IsHighlighted"" Value=""True""><Setter TargetName=""bd"" Property=""Background"" Value=""#2D2147""/></Trigger>
+              <Trigger Property=""IsHighlighted"" Value=""True""><Setter TargetName=""bd"" Property=""Background"" Value=""#3A285C""/></Trigger>
+              <Trigger Property=""IsSelected"" Value=""True""><Setter TargetName=""bd"" Property=""Background"" Value=""#4D3182""/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -3838,72 +3865,78 @@ public class CPHInline
           <RowDefinition Height=""*""/>
         </Grid.RowDefinitions>
 
-        <Border Grid.Row=""0"" Style=""{StaticResource CardStyle}"" Padding=""12,8"">
-          <StackPanel Orientation=""Horizontal"">
+        <Border Grid.Row=""0"" Style=""{StaticResource CardStyle}"" Padding=""12,8"" Margin=""0"">
+          <WrapPanel>
             <Button x:Name=""Tab1SubBtn0"" Content=""⚙️ Allgemein"" Style=""{StaticResource DarkButton}"" Margin=""0,0,8,0"" Padding=""14,6""/>
             <Button x:Name=""Tab1SubBtn1"" Content=""🔧 Erweitert (Variablen)"" Style=""{StaticResource DarkButton}"" Padding=""14,6""/>
-          </StackPanel>
+          </WrapPanel>
         </Border>
 
-        <!-- TAB 1 SUBMENÜ 0: ALLGEMEIN -->
+        <!-- TAB 1 SUBMENÜ 0: ALLGEMEIN (FLUID-KACHEL-LAYOUT) -->
         <Grid x:Name=""Tab1SubPanel0"" Grid.Row=""2"" Visibility=""Visible"">
-          <ScrollViewer VerticalScrollBarVisibility=""Auto"">
-        <StackPanel>
-          <Border Style=""{StaticResource CardStyle}"">
-            <StackPanel>
-              <TextBlock Text=""📂 STANDARD-REGELDATEI &amp; VERARBEITUNG"" Style=""{StaticResource SectionTitle}""/>
-              <TextBlock Text=""Standard-Dateipfad (leer = plugins\sbot_stringreplace\data\replacements.txt):"" Foreground=""#9A9AB0"" FontSize=""12"" Margin=""0,0,0,4""/>
-              <DockPanel Margin=""0,0,0,12"">
-                <Button x:Name=""BtnReloadCache"" DockPanel.Dock=""Right"" Content=""🔄 Cache"" Style=""{StaticResource DarkButton}"" Margin=""6,0,0,0""/>
-                <Button x:Name=""BtnOpenReplacementsFile"" DockPanel.Dock=""Right"" Content=""📄 Öffnen"" Style=""{StaticResource DarkButton}"" Margin=""6,0,0,0""/>
-                <TextBox x:Name=""TxtDefaultFilePath""/>
-              </DockPanel>
-              <Grid Margin=""0,0,0,10"">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width=""*""/>
-                  <ColumnDefinition Width=""14""/>
-                  <ColumnDefinition Width=""*""/>
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column=""0"">
-                  <TextBlock Text=""Max. Eingabelänge (Zeichen):"" Foreground=""#9A9AB0"" FontSize=""12"" Margin=""0,0,0,4""/>
-                  <TextBox x:Name=""TxtMaxInputLength""/>
+          <ScrollViewer VerticalScrollBarVisibility=""Auto"" HorizontalScrollBarVisibility=""Disabled"">
+            <WrapPanel>
+              <Border Style=""{StaticResource CardStyle}"" Width=""430"" VerticalAlignment=""Top"" Margin=""0,0,14,14"">
+                <StackPanel>
+                  <TextBlock Text=""📂 STANDARD-REGELDATEI &amp; VERARBEITUNG"" Style=""{StaticResource SectionTitle}""/>
+                  <TextBlock Text=""Standard-Dateipfad (leer = plugins\sbot_stringreplace\data\replacements.txt):"" Foreground=""#9A9AB0"" FontSize=""12"" TextWrapping=""Wrap"" Margin=""0,0,0,4""/>
+                  <DockPanel Margin=""0,0,0,12"">
+                    <Button x:Name=""BtnReloadCache"" DockPanel.Dock=""Right"" Content=""🔄 Cache"" Style=""{StaticResource DarkButton}"" Padding=""10,6"" Margin=""6,0,0,0""/>
+                    <Button x:Name=""BtnOpenReplacementsFile"" DockPanel.Dock=""Right"" Content=""📄 Öffnen"" Style=""{StaticResource DarkButton}"" Padding=""10,6"" Margin=""6,0,0,0""/>
+                    <TextBox x:Name=""TxtDefaultFilePath""/>
+                  </DockPanel>
+                  <Grid Margin=""0,0,0,10"">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width=""*""/>
+                      <ColumnDefinition Width=""12""/>
+                      <ColumnDefinition Width=""*""/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column=""0"">
+                      <TextBlock Text=""Max. Eingabelänge (Zeichen):"" Foreground=""#9A9AB0"" FontSize=""12"" Margin=""0,0,0,4""/>
+                      <TextBox x:Name=""TxtMaxInputLength""/>
+                    </StackPanel>
+                    <StackPanel Grid.Column=""2"">
+                      <TextBlock Text=""Cache-TTL (Sekunden):"" Foreground=""#9A9AB0"" FontSize=""12"" Margin=""0,0,0,4""/>
+                      <TextBox x:Name=""TxtCacheTtlSeconds""/>
+                    </StackPanel>
+                  </Grid>
+                  <CheckBox x:Name=""ChkCollapseWhitespace"" Margin=""0,4,0,8"">
+                    <TextBlock Text=""Mehrfache Leerzeichen automatisch auf ein einzelnes Leerzeichen bereinigen"" TextWrapping=""Wrap""/>
+                  </CheckBox>
+                  <CheckBox x:Name=""ChkAutoCreateDefaultFile"">
+                    <TextBlock Text=""Standard-replacements.txt automatisch anlegen, falls nicht vorhanden"" TextWrapping=""Wrap""/>
+                  </CheckBox>
                 </StackPanel>
-                <StackPanel Grid.Column=""2"">
-                  <TextBlock Text=""Cache-TTL (Sekunden):"" Foreground=""#9A9AB0"" FontSize=""12"" Margin=""0,0,0,4""/>
-                  <TextBox x:Name=""TxtCacheTtlSeconds""/>
+              </Border>
+
+              <Border Style=""{StaticResource CardStyle}"" Width=""430"" VerticalAlignment=""Top"" Margin=""0,0,14,14"">
+                <StackPanel>
+                  <DockPanel Margin=""0,0,0,8"">
+                    <TextBlock x:Name=""TxtRulesCount"" DockPanel.Dock=""Right"" Text=""0 aktive Regeln"" Foreground=""#4ADE80"" FontSize=""12"" VerticalAlignment=""Center""/>
+                    <TextBlock Text=""📝 REGEL-EDITOR (replacements.txt)"" Style=""{StaticResource SectionTitle}"" Margin=""0""/>
+                  </DockPanel>
+                  <TextBox x:Name=""TxtRulesEditor"" AcceptsReturn=""True"" VerticalContentAlignment=""Top"" Height=""170"" FontFamily=""Consolas"" FontSize=""12"" VerticalScrollBarVisibility=""Auto"" HorizontalScrollBarVisibility=""Auto"" TextWrapping=""NoWrap"" Margin=""0,0,0,10""/>
+                  <StackPanel Orientation=""Horizontal"">
+                    <Button x:Name=""BtnSaveRules"" Content=""💾 Regeln speichern"" Style=""{StaticResource PrimaryButton}"" Margin=""0,0,8,0""/>
+                    <Button x:Name=""BtnReloadRulesEditor"" Content=""🔄 Neu laden"" Style=""{StaticResource DarkButton}""/>
+                  </StackPanel>
                 </StackPanel>
-              </Grid>
-              <CheckBox x:Name=""ChkCollapseWhitespace"" Content=""Mehrfache Leerzeichen automatisch auf ein einzelnes Leerzeichen bereinigen"" Margin=""0,4,0,6""/>
-              <CheckBox x:Name=""ChkAutoCreateDefaultFile"" Content=""Standard-replacements.txt automatisch anlegen, falls nicht vorhanden""/>
-            </StackPanel>
-          </Border>
+              </Border>
 
-          <Border Style=""{StaticResource CardStyle}"">
-            <StackPanel>
-              <DockPanel Margin=""0,0,0,8"">
-                <TextBlock x:Name=""TxtRulesCount"" DockPanel.Dock=""Right"" Text=""0 aktive Regeln"" Foreground=""#4ADE80"" FontSize=""12"" VerticalAlignment=""Center""/>
-                <TextBlock Text=""📝 REGEL-EDITOR (replacements.txt)"" Style=""{StaticResource SectionTitle}"" Margin=""0""/>
-              </DockPanel>
-              <TextBox x:Name=""TxtRulesEditor"" AcceptsReturn=""True"" Height=""140"" FontFamily=""Consolas"" FontSize=""12"" VerticalScrollBarVisibility=""Auto"" TextWrapping=""NoWrap"" Margin=""0,0,0,8""/>
-              <StackPanel Orientation=""Horizontal"">
-                <Button x:Name=""BtnSaveRules"" Content=""💾 Regeln speichern"" Style=""{StaticResource PrimaryButton}"" Margin=""0,0,8,0""/>
-                <Button x:Name=""BtnReloadRulesEditor"" Content=""🔄 Neu laden"" Style=""{StaticResource DarkButton}""/>
-              </StackPanel>
-            </StackPanel>
-          </Border>
-
-          <Border Style=""{StaticResource CardStyle}"">
-            <StackPanel>
-              <TextBlock Text=""🧪 SCHNELL-TEST (LIVE-SANDBOX)"" Style=""{StaticResource SectionTitle}""/>
-              <DockPanel Margin=""0,0,0,8"">
-                <Button x:Name=""BtnRunTest"" DockPanel.Dock=""Right"" Content=""▶️ Testen"" Style=""{StaticResource PrimaryButton}"" Margin=""8,0,0,0""/>
-                <TextBox x:Name=""TxtTestInput"" Text=""Hallo   Welt! Test-Text...""/>
-              </DockPanel>
-              <TextBox x:Name=""TxtTestOutput"" IsReadOnly=""True"" Foreground=""#4ADE80""/>
-            </StackPanel>
-          </Border>
-        </StackPanel>
-      </ScrollViewer>
+              <Border Style=""{StaticResource CardStyle}"" Width=""430"" VerticalAlignment=""Top"" Margin=""0,0,14,14"">
+                <StackPanel>
+                  <TextBlock Text=""🧪 SCHNELL-TEST (LIVE-SANDBOX)"" Style=""{StaticResource SectionTitle}""/>
+                  <TextBlock Text=""Eingabetext gegen aktive Regeln testen:"" Foreground=""#9A9AB0"" FontSize=""12"" Margin=""0,0,0,4""/>
+                  <DockPanel Margin=""0,0,0,8"">
+                    <Button x:Name=""BtnRunTest"" DockPanel.Dock=""Right"" Content=""▶️ Testen"" Style=""{StaticResource PrimaryButton}"" Margin=""8,0,0,0""/>
+                    <TextBox x:Name=""TxtTestInput"" Text=""Hallo   Welt! Test-Text...""/>
+                  </DockPanel>
+                  <TextBlock Text=""Ergebnis (%cleanedText%):"" Foreground=""#9A9AB0"" FontSize=""12"" Margin=""0,0,0,4""/>
+                  <TextBox x:Name=""TxtTestOutput"" IsReadOnly=""True"" Foreground=""#4ADE80""/>
+                </StackPanel>
+              </Border>
+            </WrapPanel>
+          </ScrollViewer>
         </Grid>
         <!-- TAB 1 SUBMENÜ 1: ERWEITERT (LIVE-VARIABLEN-EDITOR) -->
         <Grid x:Name=""Tab1SubPanel1"" Grid.Row=""2"" Visibility=""Collapsed"">
@@ -3913,7 +3946,7 @@ public class CPHInline
             <RowDefinition Height=""*""/>
           </Grid.RowDefinitions>
 
-          <Border Grid.Row=""0"" Style=""{StaticResource CardStyle}"" Padding=""12,8"">
+          <Border Grid.Row=""0"" Style=""{StaticResource CardStyle}"" Padding=""12,8"" Margin=""0"">
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width=""185""/>
@@ -3922,7 +3955,7 @@ public class CPHInline
                 <ColumnDefinition Width=""8""/>
                 <ColumnDefinition Width=""Auto""/>
               </Grid.ColumnDefinitions>
-              <ComboBox x:Name=""CmbVarCat"" Grid.Column=""0""/>
+              <ComboBox x:Name=""CmbVarCat"" Grid.Column=""0"" Style=""{StaticResource DarkComboBox}""/>
               <TextBox x:Name=""TxtVarSearch"" Grid.Column=""2"" ToolTip=""Nach Variablenname oder Beschreibung filtern""/>
               <Button x:Name=""BtnVarReload"" Grid.Column=""4"" Content=""🔄 Live laden"" Style=""{StaticResource PrimaryButton}"" Padding=""12,5""/>
             </Grid>
@@ -3995,7 +4028,7 @@ public class CPHInline
                     <Grid Margin=""0,0,0,6"">
                       <Grid.ColumnDefinitions><ColumnDefinition Width=""*""/><ColumnDefinition Width=""6""/><ColumnDefinition Width=""82""/></Grid.ColumnDefinitions>
                       <TextBox x:Name=""TxtCustomVarKey"" Grid.Column=""0"" FontFamily=""Consolas"" ToolTip=""Variablenname (z. B. STRREPLACE_Custom)""/>
-                      <ComboBox x:Name=""CmbCustomVarType"" Grid.Column=""2""/>
+                      <ComboBox x:Name=""CmbCustomVarType"" Grid.Column=""2"" Style=""{StaticResource DarkComboBox}""/>
                     </Grid>
                     <Grid>
                       <Grid.ColumnDefinitions><ColumnDefinition Width=""*""/><ColumnDefinition Width=""6""/><ColumnDefinition Width=""Auto""/></Grid.ColumnDefinitions>
@@ -4011,7 +4044,7 @@ public class CPHInline
       </Grid>
 
       <!-- TAB 2: SPRACHE & TEXTE -->
-      <ScrollViewer x:Name=""PanelLang"" VerticalScrollBarVisibility=""Auto"" Visibility=""Collapsed"">
+      <ScrollViewer x:Name=""PanelLang"" VerticalScrollBarVisibility=""Auto"" HorizontalScrollBarVisibility=""Disabled"" Visibility=""Collapsed"">
         <StackPanel>
           <Border Style=""{StaticResource CardStyle}"">
             <Grid>
@@ -4022,7 +4055,7 @@ public class CPHInline
               </Grid.ColumnDefinitions>
               <StackPanel Grid.Column=""0"">
                 <TextBlock Text=""🌍 AKTIVE SPRACHE"" Style=""{StaticResource SectionTitle}""/>
-                <ComboBox x:Name=""CmbLanguage"">
+                <ComboBox x:Name=""CmbLanguage"" Style=""{StaticResource DarkComboBox}"">
                   <ComboBoxItem Tag=""de"" Content=""🇩🇪 Deutsch (de)""/>
                   <ComboBoxItem Tag=""en"" Content=""🇬🇧 English (en)""/>
                   <ComboBoxItem Tag=""es"" Content=""🇪🇸 Español (es)""/>
@@ -4038,7 +4071,7 @@ public class CPHInline
                 <TextBlock Text=""📋 VORLAGE IN CUSTOM KOPIEREN"" Style=""{StaticResource SectionTitle}""/>
                 <DockPanel>
                   <Button x:Name=""BtnCopyTemplate"" DockPanel.Dock=""Right"" Content=""Übernehmen"" Style=""{StaticResource DarkButton}"" Margin=""8,0,0,0""/>
-                  <ComboBox x:Name=""CmbTemplateLang"">
+                  <ComboBox x:Name=""CmbTemplateLang"" Style=""{StaticResource DarkComboBox}"">
                     <ComboBoxItem Tag=""de"" Content=""Deutsch (de)""/>
                     <ComboBoxItem Tag=""en"" Content=""English (en)""/>
                     <ComboBoxItem Tag=""es"" Content=""Español (es)""/>
@@ -4070,7 +4103,7 @@ public class CPHInline
                   <TextBlock Text=""✏️ TEXT BEARBEITEN (NUR BEI CUSTOM)"" Style=""{StaticResource SectionTitle}"" Margin=""0"" VerticalAlignment=""Center""/>
                 </DockPanel>
                 <WrapPanel x:Name=""WrapTokens"" Margin=""0,0,0,6""/>
-                <TextBox x:Name=""TxtMessageEdit"" AcceptsReturn=""True"" TextWrapping=""Wrap"" Height=""90"" Margin=""0,0,0,10""/>
+                <TextBox x:Name=""TxtMessageEdit"" AcceptsReturn=""True"" VerticalContentAlignment=""Top"" TextWrapping=""Wrap"" Height=""90"" Margin=""0,0,0,10""/>
                 <TextBlock Text=""👁️ LIVE-CHAT-VORSCHAU"" Foreground=""#9A9AB0"" FontSize=""11"" FontWeight=""Bold"" Margin=""0,0,0,4""/>
                 <Border Background=""#14141B"" BorderBrush=""#2E2E3E"" BorderThickness=""1"" CornerRadius=""6"" Padding=""10,8"">
                   <TextBlock x:Name=""TxtMessagePreview"" TextWrapping=""Wrap"" Foreground=""#E2E2F0"" FontSize=""12.5""/>
@@ -4082,7 +4115,7 @@ public class CPHInline
       </ScrollViewer>
 
       <!-- TAB 3: UPDATE & KANAL (EXAKTES 2-SPALTEN-EINHEITSLAYOUT) -->
-      <ScrollViewer x:Name=""PanelUpdate"" VerticalScrollBarVisibility=""Auto"" Visibility=""Collapsed"">
+      <ScrollViewer x:Name=""PanelUpdate"" VerticalScrollBarVisibility=""Auto"" HorizontalScrollBarVisibility=""Disabled"" Visibility=""Collapsed"">
         <Grid>
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width=""*""/>
@@ -4232,7 +4265,7 @@ public class CPHInline
       </ScrollViewer>
 
       <!-- TAB 5: CHANGELOG -->
-      <ScrollViewer x:Name=""PanelChangelog"" VerticalScrollBarVisibility=""Auto"" Visibility=""Collapsed"">
+      <ScrollViewer x:Name=""PanelChangelog"" VerticalScrollBarVisibility=""Auto"" HorizontalScrollBarVisibility=""Disabled"" Visibility=""Collapsed"">
         <StackPanel>
           <Border Style=""{StaticResource CardStyle}"">
             <StackPanel>
