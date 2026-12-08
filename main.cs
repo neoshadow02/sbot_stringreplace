@@ -24,7 +24,7 @@ public class CPHInline
     // =========================================================================
     // VERSION & GITHUB UPDATE KONSTANTEN
     // =========================================================================
-    private const string ScriptVersion = "2.0.0-dev";
+    private const string ScriptVersion = "2.0.0";
     private const string GitHubRepoOwner = "neoshadow02";
     private const string GitHubRepoName = "sbot_stringreplace";
     private const string GitHubRepoUrl = "https://github.com/" + GitHubRepoOwner + "/" + GitHubRepoName;
