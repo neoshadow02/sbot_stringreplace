@@ -63,3 +63,6 @@ obj/
 # Local GitHub token & plugin runtime folder (never commit secrets!)
 plugins/
 github_token.txt
+
+settings.json
+*_jwt.txt

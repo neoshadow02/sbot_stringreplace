@@ -38,6 +38,9 @@ public class MockCph
         return default(T);
     }
 
+    public void UnsetGlobalVar(string varName, bool persisted = true) { if (varName != null) Args.Remove(varName); }
+
+
     public void SetGlobalVar(string varName, object value, bool persisted = true)
     {
         Globals[varName] = value;
@@ -439,12 +442,12 @@ public class Program
                 sut.CPH.Args["strReplaceLanguage"] = "eigen";
                 sut.CPH.Args["strReplaceMsgUpdateAvailable"] = "CUSTOM NEW v%latestVersion%";
                 sut.CPH.Args["isBroadcaster"] = true;
-                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.2.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.2.0\"}";
+                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v2.2.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v2.2.0\"}";
                 sut.CheckUpdateManual();
 
                 AssertEqual(1, sut.CPH.SentMessages.Count);
-                AssertTrue(sut.CPH.SentMessages[0].Contains("CUSTOM NEW v1.2.0"), "Custom template should be used");
-                AssertTrue(sut.CPH.SentMessages[0].Contains("https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.2.0"),
+                AssertTrue(sut.CPH.SentMessages[0].Contains("CUSTOM NEW v2.2.0"), "Custom template should be used");
+                AssertTrue(sut.CPH.SentMessages[0].Contains("https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v2.2.0"),
                     "FormatTemplateWithFallback should append release URL when %url% is omitted");
                 AssertEqual("CUSTOM NEW v%latestVersion%", (string)sut.CPH.Globals["STRREPLACE_strReplaceMsgUpdateAvailable"]);
             });
@@ -455,7 +458,7 @@ public class Program
                 sut.CPH.Args["strReplaceLanguage"] = "en";
                 sut.CPH.Args["strReplaceMsgUpdateUpToDate"] = "SHOULD NOT BE SAVED";
                 sut.CPH.Args["isBroadcaster"] = true;
-                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.0.0\"}";
+                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v2.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v2.0.0\"}";
                 sut.CheckUpdateManual();
 
                 AssertTrue(!sut.CPH.Globals.ContainsKey("STRREPLACE_strReplaceMsgUpdateUpToDate"),
@@ -493,16 +496,16 @@ public class Program
 
                 // Editor Test (no user args) allowed
                 var editorTest = CreateSut(updateDir, disableAutoUpdate: false);
-                editorTest.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.0.0\"}";
+                editorTest.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v2.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v2.0.0\"}";
                 editorTest.CheckUpdateManual();
-                AssertTrue(editorTest.CPH.SentMessages[0].Contains("v1.0.0"), "Editor test without user identity should be allowed");
+                AssertTrue(editorTest.CPH.SentMessages[0].Contains("2.0.0"), "Editor test without user identity should be allowed");
             });
 
             RunTest("Phishing html_url is rejected and replaced with GitHubReleasesFallbackUrl", () =>
             {
                 var sut = CreateSut(updateDir, disableAutoUpdate: false);
                 sut.CPH.Args["isBroadcaster"] = true;
-                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v2.0.0\",\"html_url\":\"https://evil.example.com/phishing\"}";
+                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v2.1.0\",\"html_url\":\"https://evil.example.com/phishing\"}";
                 sut.CheckUpdateManual();
 
                 AssertEqual(1, sut.CPH.SentMessages.Count);
@@ -519,7 +522,7 @@ public class Program
                 sut.MockFetchReleaseJson = (u, t) =>
                 {
                     fetchCount++;
-                    return "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.0.0\"}";
+                    return "{\"tag_name\":\"v2.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v2.0.0\"}";
                 };
 
                 sut.CheckUpdateManual();
@@ -534,18 +537,21 @@ public class Program
 
             RunTest("Scheduled 24h update check in Execute() runs once per 24h", () =>
             {
+                string schedDir = Path.Combine(tempDir, "sched_" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(schedDir);
                 string emptyFile = Path.Combine(tempDir, "sched_empty.txt");
                 File.WriteAllText(emptyFile, "");
 
-                var sut = CreateSut(updateDir, disableAutoUpdate: false);
+                var sut = CreateSut(schedDir, disableAutoUpdate: false);
                 int fetchCount = 0;
                 sut.MockFetchReleaseJson = (u, t) =>
                 {
                     fetchCount++;
-                    return "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.0.0\"}";
+                    return "{\"tag_name\":\"v2.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v2.0.0\"}";
                 };
                 sut.CPH.Args["inputText"] = "hello";
                 sut.CPH.Args["filePath"] = emptyFile;
+                sut.CPH.Args["strReplaceCheckForUpdates"] = true;
 
                 sut.Execute();
                 sut.FakeUtcNow = sut.FakeUtcNow.AddHours(12);
@@ -562,19 +568,19 @@ public class Program
             // =================================================================
             RunTest("DownloadUpdate defaults to update.sb, validates SBAE, writes file, copies clipboard & uses chat-safe path", () =>
             {
-                string validPayload = BuildValidSbaePayload("1.2.0");
+                string validPayload = BuildValidSbaePayload("2.2.0");
                 var sut = CreateSut(updateDir, disableAutoUpdate: false);
                 sut.CPH.Args["isBroadcaster"] = true;
-                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.2.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.2.0\"}";
+                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v2.2.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v2.2.0\"}";
                 sut.MockDownloadImport = (u, t) => u.EndsWith("/update.sb") ? validPayload : null;
                 sut.MockClipboardResult = true;
 
                 sut.DownloadUpdate();
 
                 AssertEqual(1, sut.RequestedDownloadUrls.Count);
-                AssertTrue(sut.RequestedDownloadUrls[0].EndsWith("/v1.2.0/update.sb"), "Default should request update.sb");
-                string expectedFile = Path.Combine(sut.TestGetUpdateVersionDirectory("1.2.0"), "update.sb");
-                AssertTrue(File.Exists(expectedFile), "plugins/sbot_stringreplace/updates/version/1.2.0/update.sb should be written");
+                AssertTrue(sut.RequestedDownloadUrls[0].EndsWith("/v2.2.0/update.sb"), "Default should request update.sb");
+                string expectedFile = Path.Combine(sut.TestGetUpdateVersionDirectory("2.2.0"), "update.sb");
+                AssertTrue(File.Exists(expectedFile), "plugins/sbot_stringreplace/updates/2.2.0/update.sb should be written");
                 AssertEqual(validPayload, File.ReadAllText(expectedFile, Encoding.ASCII));
                 AssertEqual(validPayload, sut.LastClipboardText);
                 AssertEqual(1, sut.CPH.SentMessages.Count);
@@ -584,10 +590,10 @@ public class Program
 
             RunTest("DownloadUpdate falls back to import.sb when update.sb is missing", () =>
             {
-                string validPayload = BuildValidSbaePayload("1.3.0");
+                string validPayload = BuildValidSbaePayload("2.3.0");
                 var sut = CreateSut(updateDir, disableAutoUpdate: false);
                 sut.CPH.Args["isBroadcaster"] = true;
-                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.3.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.3.0\"}";
+                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v2.3.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v2.3.0\"}";
                 sut.MockDownloadImport = (u, t) => u.EndsWith("/import.sb") ? validPayload : null;
                 sut.MockClipboardResult = false;
 
@@ -596,24 +602,24 @@ public class Program
                 AssertEqual(2, sut.RequestedDownloadUrls.Count);
                 AssertTrue(sut.RequestedDownloadUrls[0].EndsWith("/update.sb"), "First tries update.sb");
                 AssertTrue(sut.RequestedDownloadUrls[1].EndsWith("/import.sb"), "Falls back to import.sb");
-                AssertTrue(File.Exists(Path.Combine(sut.TestGetUpdateVersionDirectory("1.3.0"), "import.sb")), "plugins/sbot_stringreplace/updates/version/1.3.0/import.sb should be saved");
+                AssertTrue(File.Exists(Path.Combine(sut.TestGetUpdateVersionDirectory("2.3.0"), "import.sb")), "plugins/sbot_stringreplace/updates/2.3.0/import.sb should be saved");
                 AssertTrue(sut.CPH.SentMessages[0].Contains("Inhalt kopieren"), "Clipboard failure should use FileOnly message");
             });
 
             RunTest("DownloadUpdate with 'force full' downloads import.sb directly even when up to date", () =>
             {
-                string validPayload = BuildValidSbaePayload("1.0.0");
+                string validPayload = BuildValidSbaePayload("2.0.0");
                 var sut = CreateSut(updateDir, disableAutoUpdate: false);
                 sut.CPH.Args["isBroadcaster"] = true;
                 sut.CPH.Args["rawInput"] = "force full";
-                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.0.0\"}";
+                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v2.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v2.0.0\"}";
                 sut.MockDownloadImport = (u, t) => validPayload;
 
                 sut.DownloadUpdate();
 
                 AssertEqual(1, sut.RequestedDownloadUrls.Count);
-                AssertTrue(sut.RequestedDownloadUrls[0].EndsWith("/v1.0.0/import.sb"), "'full' flag must request import.sb directly");
-                AssertTrue(File.Exists(Path.Combine(sut.TestGetUpdateVersionDirectory("1.0.0"), "import.sb")), "plugins/sbot_stringreplace/updates/version/1.0.0/import.sb should be written");
+                AssertTrue(sut.RequestedDownloadUrls[0].EndsWith("/v2.0.0/import.sb"), "'full' flag must request import.sb directly");
+                AssertTrue(File.Exists(Path.Combine(sut.TestGetUpdateVersionDirectory("2.0.0"), "import.sb")), "plugins/sbot_stringreplace/updates/2.0.0/import.sb should be written");
             });
 
             RunTest("DownloadUpdate rejects malicious tag_name and invalid SBAE payloads", () =>
@@ -636,15 +642,15 @@ public class Program
 
             RunTest("CheckUpdateManual 'get' alias delegates to Broadcaster-only download", () =>
             {
-                string validPayload = BuildValidSbaePayload("1.4.0");
+                string validPayload = BuildValidSbaePayload("2.4.0");
                 var sut = CreateSut(updateDir, disableAutoUpdate: false);
                 sut.CPH.Args["isBroadcaster"] = true;
                 sut.CPH.Args["rawInput"] = "get";
-                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.4.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.4.0\"}";
+                sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v2.4.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v2.4.0\"}";
                 sut.MockDownloadImport = (u, t) => validPayload;
 
                 sut.CheckUpdateManual();
-                AssertTrue(File.Exists(Path.Combine(sut.TestGetUpdateVersionDirectory("1.4.0"), "update.sb")), "!strReplaceUpdate get should download update.sb");
+                AssertTrue(File.Exists(Path.Combine(sut.TestGetUpdateVersionDirectory("2.4.0"), "update.sb")), "!strReplaceUpdate get should download update.sb");
             });
 
             RunTest("Unified plugin directory: default/relative replacements.txt, readme.lnk/readme.url fallback & data/github_token.txt", () =>
@@ -779,6 +785,43 @@ public class Program
                 sutSpoof.MockFetchReleaseJson = (u, t) => releaseJson;
                 sutSpoof.CheckUpdateManual();
                 AssertTrue(sutSpoof.CPH.SentMessages.Count == 1 && sutSpoof.CPH.SentMessages[0].Contains("nur der Broadcaster"), "Mismatched userId vs broadcastUserId must be denied");
+
+                // 6. role = 4 as int (as sent by Streamer.bot Twitch Command Triggered)
+                var sutRoleInt = CreateSut(updateDir, disableAutoUpdate: false);
+                sutRoleInt.CPH.Args["user"] = "NEoShadow02";
+                sutRoleInt.CPH.Args["userName"] = "neoshadow02";
+                sutRoleInt.CPH.Args["userId"] = "12345";
+                sutRoleInt.CPH.Args["role"] = 4;
+                sutRoleInt.MockFetchReleaseJson = (u, t) => releaseJson;
+                sutRoleInt.CheckUpdateManual();
+                AssertTrue(sutRoleInt.CPH.SentMessages.Count == 1 && sutRoleInt.CPH.SentMessages[0].Contains("neuesten Stand"), "Twitch int role=4 should be recognized as broadcaster");
+
+                // 7. YouTube broadcaster via isOwner = true
+                var sutYtOwner = CreateSut(updateDir, disableAutoUpdate: false);
+                sutYtOwner.CPH.Args["user"] = "YTChannelOwner";
+                sutYtOwner.CPH.Args["commandSource"] = "youtube";
+                sutYtOwner.CPH.Args["isOwner"] = true;
+                sutYtOwner.MockFetchReleaseJson = (u, t) => releaseJson;
+                sutYtOwner.CheckUpdateManual();
+                AssertTrue(sutYtOwner.CPH.SentMessages.Count == 1 && sutYtOwner.CPH.SentMessages[0].Contains("neuesten Stand"), "YouTube isOwner=true should be recognized as broadcaster");
+
+                // 8. Non-Twitch commandSource skips TwitchGetBroadcaster() fallback
+                var sutNonTwitch = CreateSut(updateDir, disableAutoUpdate: false);
+                sutNonTwitch.CPH.Args["user"] = "NEoShadow02";
+                sutNonTwitch.CPH.Args["userName"] = "neoshadow02";
+                sutNonTwitch.CPH.Args["userId"] = "12345";
+                sutNonTwitch.CPH.Args["commandSource"] = "youtube";
+                sutNonTwitch.CPH.BroadcasterInfo = new MockTwitchUserInfo { UserId = "12345", UserLogin = "neoshadow02", UserName = "NEoShadow02" };
+                sutNonTwitch.MockFetchReleaseJson = (u, t) => releaseJson;
+                sutNonTwitch.CheckUpdateManual();
+                AssertTrue(sutNonTwitch.CPH.SentMessages.Count == 1 && sutNonTwitch.CPH.SentMessages[0].Contains("nur der Broadcaster"), "YouTube command must not pass via TwitchGetBroadcaster()");
+
+                // 9. Shared Chat guest without user identity must NOT pass via direct editor test fallback
+                var sutAnonGuest = CreateSut(updateDir, disableAutoUpdate: false);
+                sutAnonGuest.CPH.Args["isFromSharedChatGuest"] = true;
+                sutAnonGuest.MockFetchReleaseJson = (u, t) => releaseJson;
+                sutAnonGuest.CheckUpdateManual();
+                AssertTrue(sutAnonGuest.CPH.SentMessages.Count == 1 && sutAnonGuest.CPH.SentMessages[0].Contains("nur der Broadcaster"), "Anonymous Shared Chat guest must be denied");
             });
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
