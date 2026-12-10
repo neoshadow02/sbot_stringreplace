@@ -3238,6 +3238,22 @@ public class CPHInline
                 runAsyncUpdateCheck(selectedChan, true);
             };
 
+            Action saveGuiSettingsBeforeClose = () =>
+            {
+                settings.DefaultFilePath = (txtDefaultFilePath.Text ?? "").Trim();
+                settings.CollapseWhitespace = chkCollapseWhitespace.IsChecked == true;
+                settings.AutoCreateDefaultFile = chkAutoCreateDefaultFile.IsChecked == true;
+                if (int.TryParse(txtMaxInputLength.Text, out int maxLen)) settings.MaxInputLength = maxLen;
+                if (int.TryParse(txtCacheTtlSeconds.Text, out int ttl)) settings.CacheTtlSeconds = ttl;
+                settings.CheckForUpdates = chkCheckForUpdates.IsChecked == true;
+                settings.UpdateNotifyChat = chkUpdateNotifyChat.IsChecked == true;
+                settings.UpdateChannel = rbChanDev.IsChecked == true ? "dev" : "stable";
+                settings.DebugMode = chkDebugMode.IsChecked == true;
+                if (cmbLanguage.SelectedItem is ComboBoxItem ci && ci.Tag is string langTag)
+                    settings.Language = NormalizeLanguage(langTag);
+                SaveSettings(settings);
+            };
+
             btnUpdDownload.Click += (s, e) =>
             {
                 string selectedChan = rbChanDev.IsChecked == true ? "dev" : "stable";
@@ -3254,8 +3270,25 @@ public class CPHInline
                             btnUpdDownload.IsEnabled = true;
                             if (dl.Success)
                             {
-                                string clipNote = dl.CopiedToClipboard ? " & in Zwischenablage kopiert" : "";
-                                setStatus("Update gespeichert" + clipNote + ": " + FormatChatSafePath(dl.FilePath, false), "#4ADE80");
+                                if (!dl.CopiedToClipboard && !string.IsNullOrEmpty(dl.FilePath) && File.Exists(dl.FilePath))
+                                {
+                                    try
+                                    {
+                                        Clipboard.SetText(File.ReadAllText(dl.FilePath, Encoding.UTF8));
+                                        dl.CopiedToClipboard = true;
+                                    }
+                                    catch { }
+                                }
+                                saveGuiSettingsBeforeClose();
+                                string version = !string.IsNullOrEmpty(dl.DisplayVersion) ? dl.DisplayVersion : selectedChan;
+                                setStatus("Update gespeichert & in Zwischenablage kopiert: " + FormatChatSafePath(dl.FilePath, false), "#4ADE80");
+                                MessageBox.Show(
+                                    win,
+                                    "Update " + version + " gespeichert (" + FormatChatSafePath(dl.FilePath, false) + ") & in Zwischenablage kopiert!\n\nIn Streamer.bot: Import → Strg+V → Overwrite Existing → Import.\n\nAlle Einstellungen wurden gespeichert und dieses Fenster wird jetzt automatisch geschlossen, damit der Import in Streamer.bot nicht hängt.",
+                                    "Update bereit",
+                                    MessageBoxButton.OK,
+                                    MessageBoxImage.Information);
+                                win.Close();
                             }
                             else
                             {
@@ -3282,8 +3315,25 @@ public class CPHInline
                             btnUpdRollback.IsEnabled = true;
                             if (dl.Success)
                             {
-                                string clipNote = dl.CopiedToClipboard ? " & in Zwischenablage kopiert" : "";
-                                setStatus("Stable-Rollback gespeichert" + clipNote + ": " + FormatChatSafePath(dl.FilePath, false), "#4ADE80");
+                                if (!dl.CopiedToClipboard && !string.IsNullOrEmpty(dl.FilePath) && File.Exists(dl.FilePath))
+                                {
+                                    try
+                                    {
+                                        Clipboard.SetText(File.ReadAllText(dl.FilePath, Encoding.UTF8));
+                                        dl.CopiedToClipboard = true;
+                                    }
+                                    catch { }
+                                }
+                                saveGuiSettingsBeforeClose();
+                                string version = !string.IsNullOrEmpty(dl.DisplayVersion) ? dl.DisplayVersion : "stable";
+                                setStatus("Stable-Rollback gespeichert & in Zwischenablage kopiert: " + FormatChatSafePath(dl.FilePath, false), "#4ADE80");
+                                MessageBox.Show(
+                                    win,
+                                    "Rollback auf " + version + " gespeichert (" + FormatChatSafePath(dl.FilePath, false) + ") & in Zwischenablage kopiert!\n\nIn Streamer.bot: Import → Strg+V → Overwrite Existing → Import.\n\nAlle Einstellungen wurden gespeichert und dieses Fenster wird jetzt automatisch geschlossen, damit der Import in Streamer.bot nicht hängt.",
+                                    "Rollback bereit",
+                                    MessageBoxButton.OK,
+                                    MessageBoxImage.Information);
+                                win.Close();
                             }
                             else
                             {
