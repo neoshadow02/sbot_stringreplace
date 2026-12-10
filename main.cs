@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
+using System.Security.Cryptography;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -35,6 +36,9 @@ public class CPHInline
     private const string GitHubReleasesFallbackUrl = "https://github.com/" + GitHubRepoOwner + "/" + GitHubRepoName + "/releases/latest";
     private const string GitHubReleaseUrlPrefix = "https://github.com/" + GitHubRepoOwner + "/" + GitHubRepoName + "/";
     private const string GitHubRawFileUrlTemplate = "https://raw.githubusercontent.com/" + GitHubRepoOwner + "/" + GitHubRepoName + "/{0}/{1}";
+    private const bool RequireSha256Verification = true; // Strict supply-chain integrity check against SHA256SUMS
+    private const string Sha256SumsFileName = "SHA256SUMS";
+    private const int MaxSha256SumsBytes = 64 * 1024;
     private const string PluginsRootFolderName = "plugins";
     private const string PluginUpdatesFolderName = "updates";
     private const string PluginDataFolderName = "data";
@@ -795,6 +799,18 @@ public class CPHInline
             return dl;
         }
 
+        if (RequireSha256Verification)
+        {
+            string shaFileName = targetFileKind == "update" ? "update.sb" : "import.sb";
+            string sumsUrl = string.Format(CultureInfo.InvariantCulture, GitHubRawFileUrlTemplate, Uri.EscapeDataString(info.RefForRaw), Sha256SumsFileName);
+            string sumsContent = HttpGetBounded(sumsUrl, "raw.githubusercontent.com", "text/plain", UpdateCheckTimeoutMs, MaxSha256SumsBytes);
+            if (!VerifyPayloadSha256(importContent, shaFileName, sumsContent, out string shaError))
+            {
+                dl.ErrorMessage = "SHA-256 verification failed: " + shaError;
+                return dl;
+            }
+        }
+
         EnsurePluginDirectoryAndReadmeLink();
 
         string updatesBaseDir = Path.GetFullPath(GetUpdateOutputDirectory());
@@ -1357,6 +1373,61 @@ public class CPHInline
             }
             return Encoding.UTF8.GetString(ms.ToArray());
         }
+    }
+
+    private bool VerifyPayloadSha256(string payloadText, string expectedFileName, string sha256SumsContent, out string error)
+    {
+        error = null;
+        if (string.IsNullOrWhiteSpace(sha256SumsContent))
+        {
+            error = "SHA256SUMS fehlt oder konnte nicht geladen werden.";
+            return false;
+        }
+
+        string expectedHash = null;
+        string[] lines = sha256SumsContent.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i].Trim();
+            if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal))
+                continue;
+
+            int sep = line.IndexOfAny(new char[] { ' ', '\t' });
+            if (sep <= 0)
+                continue;
+
+            string hashPart = line.Substring(0, sep).Trim().ToLowerInvariant();
+            string namePart = line.Substring(sep).Trim().TrimStart('*');
+            if (string.Equals(Path.GetFileName(namePart), expectedFileName, StringComparison.OrdinalIgnoreCase) &&
+                hashPart.Length == 64)
+            {
+                expectedHash = hashPart;
+                break;
+            }
+        }
+
+        if (string.IsNullOrEmpty(expectedHash))
+        {
+            error = "Kein SHA-256-Eintrag für '" + expectedFileName + "' in SHA256SUMS gefunden.";
+            return false;
+        }
+
+        using (var sha = SHA256.Create())
+        {
+            byte[] bytes = new UTF8Encoding(false).GetBytes(payloadText ?? "");
+            byte[] hash = sha.ComputeHash(bytes);
+            var sb = new StringBuilder(64);
+            for (int i = 0; i < hash.Length; i++)
+                sb.Append(hash[i].ToString("x2", CultureInfo.InvariantCulture));
+            string actualHash = sb.ToString();
+
+            if (!string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase))
+            {
+                error = "Hash-Abweichung für '" + expectedFileName + "' (erwartet: " + expectedHash.Substring(0, 12) + "..., erhalten: " + actualHash.Substring(0, 12) + "...).";
+                return false;
+            }
+        }
+        return true;
     }
 
     private bool ValidateStreamerBotImportPayload(string importContent, out string error)
