@@ -265,6 +265,9 @@ Dieses Projekt folgt dem **Dual-Package-Standard** für Streamer.bot:
 - **Dual-Channel (`Stable` / `Dev`):** In Tab **3. Update & Kanal** (oder per Parameter `stable` / `dev` an den Chat-Befehlen) kannst du jederzeit zwischen stabilen GitHub-Releases und aktuellen Builds vom `dev`-Branch wechseln.
 - **1-Klick-Rollback:** Mit dem Button **⏪ Rollback auf letztes Stable-Release** (oder `!strReplaceGetUpdate stable`) kehrst du jederzeit sicher von einem `-dev`-Build auf das letzte Stable-Release zurück.
 
+### 🔐 Integritätsprüfung (SHA256SUMS)
+- Jeder Download von [import.sb](import.sb) oder [update.sb](update.sb) wird vom C#-Updater automatisch gegen die zugehörige [SHA256SUMS](SHA256SUMS) vom selben Release-Tag bzw. Commit-SHA geprüft. Bei einer Hash-Abweichung oder fehlender Prüfsumme wird der Download aus Sicherheitsgründen abgebrochen.
+
 ### 🔐 Privates GitHub-Repository: Token erforderlich!
 - Ist das Repository **privat**, liefert GitHub ohne Token **HTTP 404** *(ein Hinweis mit dem genauen Pfad erscheint automatisch im Streamer.bot-Log und im Update-Tab; bei öffentlichen Repos ist kein Token nötig)*.
 - Erstelle unter **GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens** einen Token nur für `neoshadow02/sbot_stringreplace` mit **`Contents: Read-only`**.
