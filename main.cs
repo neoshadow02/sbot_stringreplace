@@ -131,6 +131,22 @@ public class CPHInline
     // =========================================================================
     // ENTRY POINT 1: Haupt-Helper (String Replace)
     // =========================================================================
+    private bool IsDebugModeEnabled()
+    {
+        try
+        {
+            StringReplaceSettings s = LoadSettings();
+            return s != null && s.DebugMode;
+        }
+        catch { return false; }
+    }
+
+    private void LogDebug(string message)
+    {
+        if (string.IsNullOrEmpty(message) || !IsDebugModeEnabled()) return;
+        try { CPH.LogInfo($"{LogTag} [DEBUG] {SanitizeLogText(message)}"); } catch { }
+    }
+
     public bool Execute()
     {
         try
@@ -149,15 +165,20 @@ public class CPHInline
 
             if (string.IsNullOrWhiteSpace(inputText))
             {
+                LogDebug("Execute: empty input -> cleanedText set to empty string.");
                 CPH.SetArgument("cleanedText", string.Empty);
                 return true;
             }
 
             StringReplaceSettings settings = LoadSettings();
+            bool debug = settings != null && settings.DebugMode;
             int maxLen = settings.MaxInputLength > 0 ? settings.MaxInputLength : MaxInputTextLength;
             string resultText = inputText.Length > maxLen
                 ? inputText.Substring(0, maxLen)
                 : inputText;
+
+            if (debug)
+                CPH.LogInfo($"{LogTag} [DEBUG] Execute input (len={inputText.Length}, maxLen={maxLen}): '{SanitizeLogText(resultText)}'");
 
             // 2. Einzelner Filter über %findText% und %replaceText%
             if (CPH.TryGetArg("findText", out string findText) && !string.IsNullOrEmpty(findText))
@@ -166,7 +187,10 @@ public class CPHInline
                 {
                     replaceText = " ";
                 }
+                string before = resultText;
                 resultText = ApplyReplacement(resultText, findText, replaceText);
+                if (debug && !string.Equals(before, resultText, StringComparison.Ordinal))
+                    CPH.LogInfo($"{LogTag} [DEBUG] Inline filter matched: '{SanitizeLogText(findText)}' -> '{SanitizeLogText(replaceText)}'");
             }
 
             // 3. Mehrere Filterregeln über %filterRules% (z.B. "\n= ; badword=***")
@@ -180,11 +204,18 @@ public class CPHInline
                     {
                         string target = parts[0].Trim();
                         string replacement = parts[1];
+                        string before = resultText;
                         resultText = ApplyReplacement(resultText, target, replacement);
+                        if (debug && !string.Equals(before, resultText, StringComparison.Ordinal))
+                            CPH.LogInfo($"{LogTag} [DEBUG] Rule matched: '{SanitizeLogText(target)}' -> '{SanitizeLogText(replacement)}'");
                     }
                     else if (parts.Length == 1 && !string.IsNullOrWhiteSpace(parts[0]))
                     {
-                        resultText = ApplyReplacement(resultText, parts[0].Trim(), " ");
+                        string target = parts[0].Trim();
+                        string before = resultText;
+                        resultText = ApplyReplacement(resultText, target, " ");
+                        if (debug && !string.Equals(before, resultText, StringComparison.Ordinal))
+                            CPH.LogInfo($"{LogTag} [DEBUG] Rule matched: '{SanitizeLogText(target)}' -> ' '");
                     }
                 }
             }
@@ -199,9 +230,16 @@ public class CPHInline
             }
 
             var fileReplacements = GetCachedReplacements(filePath, forceReload);
+            int fileMatches = 0;
             foreach (var entry in fileReplacements)
             {
+                string before = resultText;
                 resultText = ApplyReplacement(resultText, entry.Key, entry.Value);
+                if (debug && !string.Equals(before, resultText, StringComparison.Ordinal))
+                {
+                    fileMatches++;
+                    CPH.LogInfo($"{LogTag} [DEBUG] File rule matched: '{SanitizeLogText(entry.Key)}' -> '{SanitizeLogText(entry.Value)}'");
+                }
             }
 
             // 5. Mehrfache/doppelte Leerzeichen auf ein einzelnes Leerzeichen bereinigen
@@ -212,6 +250,8 @@ public class CPHInline
 
             // 6. Das bereinigte Ergebnis in %cleanedText% speichern
             CPH.SetArgument("cleanedText", resultText);
+            if (debug)
+                CPH.LogInfo($"{LogTag} [DEBUG] Execute output (fileRules={fileReplacements.Count}, fileMatches={fileMatches}, collapseWs={settings.CollapseWhitespace}): '{SanitizeLogText(resultText)}'");
 
             // 7. Automatischer 24h-Update-Check (gecached, niemals blockierend für den Cache-Lock)
             TryRunScheduledUpdateCheck(GetStoredLanguageFast());
