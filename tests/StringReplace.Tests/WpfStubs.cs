@@ -132,6 +132,16 @@ namespace System.Windows
         public static readonly FontWeight Bold = new FontWeight();
     }
 
+    public class RoutedEventArgs : EventArgs { }
+    public class SizeChangedEventArgs : RoutedEventArgs { }
+    public class ScrollChangedEventArgs : RoutedEventArgs
+    {
+        public double ViewportWidthChange { get; set; }
+    }
+    public delegate void RoutedEventHandler(object sender, RoutedEventArgs e);
+    public delegate void SizeChangedEventHandler(object sender, SizeChangedEventArgs e);
+    public delegate void ScrollChangedEventHandler(object sender, ScrollChangedEventArgs e);
+
     public class UIElement
     {
         public Visibility Visibility { get; set; }
@@ -142,11 +152,21 @@ namespace System.Windows
         public HorizontalAlignment HorizontalAlignment { get; set; }
         public double Width { get; set; }
         public double Height { get; set; }
+        public double ActualWidth { get; set; }
+        public double ActualHeight { get; set; }
         public object Cursor { get; set; }
         public bool Focus() { return true; }
     }
 
-    public class Window : UIElement
+    public class FrameworkElement : UIElement
+    {
+        public event RoutedEventHandler Loaded;
+        public event SizeChangedEventHandler SizeChanged;
+        public void RaiseLoaded() { Loaded?.Invoke(this, new RoutedEventArgs()); }
+        public void RaiseSizeChanged() { SizeChanged?.Invoke(this, new SizeChangedEventArgs()); }
+    }
+
+    public class Window : FrameworkElement
     {
         public string Title { get; set; }
         public ImageSource Icon { get; set; }
@@ -157,7 +177,7 @@ namespace System.Windows
         public event EventHandler Closed;
 
         public object FindName(string name) { return null; }
-        public void Show() { SourceInitialized?.Invoke(this, EventArgs.Empty); }
+        public void Show() { SourceInitialized?.Invoke(this, EventArgs.Empty); RaiseLoaded(); }
         public bool Activate() { return true; }
         public void Close() { Closed?.Invoke(this, EventArgs.Empty); }
     }
@@ -416,10 +436,18 @@ namespace System.Windows.Shapes
 
 namespace System.Windows.Threading
 {
+    public enum DispatcherPriority
+    {
+        Background,
+        Loaded,
+        Normal
+    }
+
     public class Dispatcher
     {
         public static Dispatcher CurrentDispatcher { get; } = new Dispatcher();
         public object Invoke(Delegate method) { return method?.DynamicInvoke(); }
+        public object BeginInvoke(DispatcherPriority priority, Delegate method) { return method?.DynamicInvoke(); }
         public void InvokeShutdown() { }
         public static void Run() { }
     }
@@ -436,7 +464,12 @@ namespace System.Windows.Threading
 
 namespace System.Windows.Controls
 {
-    public class ScrollViewer : UIElement { }
+    public class ScrollViewer : FrameworkElement
+    {
+        public Visibility ComputedVerticalScrollBarVisibility { get; set; }
+        public event ScrollChangedEventHandler ScrollChanged;
+        public void RaiseScrollChanged(double viewportWidthChange = 0) { ScrollChanged?.Invoke(this, new ScrollChangedEventArgs { ViewportWidthChange = viewportWidthChange }); }
+    }
 }
 namespace System.Windows.Media
 {

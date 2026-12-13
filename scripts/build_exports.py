@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Builds and verifies the dual Streamer.bot export packages for sbot_stringreplace:
-  - import.sb : Full Initial Setup (Core Action, Examples, Settings - Config, Settings - Language, Update Commands)
+  - import.sb : Full Initial Setup (Core Action, Settings GUI, Update Actions & Commands, Examples)
   - update.sb : Safe Core-Update (ONLY Core Action with identical GUIDs; preserves user Settings & Triggers)
 
 Usage:
@@ -222,9 +222,7 @@ def build_export_objects(main_cs_bytes: bytes, version: str):
     bytecode_b64 = base64.b64encode(main_cs_bytes).decode("ascii")
     core_action = build_core_action(bytecode_b64)
 
-    # New deterministic IDs for Settings, Update Actions & Commands
-    settings_config_action_id = stable_guid("action:settings-config")
-    settings_lang_action_id = stable_guid("action:settings-language")
+    # Deterministic IDs for Update Actions & Commands
     update_check_action_id = stable_guid("action:update-check")
     get_update_action_id = stable_guid("action:get-update")
     startup_update_action_id = stable_guid("action:startup-update-check")
@@ -232,131 +230,29 @@ def build_export_objects(main_cs_bytes: bytes, version: str):
     cmd_update_id = stable_guid("command:!strReplaceUpdate")
     cmd_get_update_id = stable_guid("command:!strReplaceGetUpdate")
 
-    # 1. Settings - Config
-    settings_config_action = make_action(
-        action_id=settings_config_action_id,
-        name="[String Replace] - Settings GUI - Legacy Config",
-        group="[sbot_stringreplace] String Replace - Settings GUI",
-        sub_actions=[
-            make_comment(
-                "String Replace Settings: Configure Update-Checker and default replacements.txt path.",
-                "#80FF00",
-                stable_guid("sa:cfg-comment"),
-                0,
-            ),
-            make_set_arg("strReplaceCheckForUpdates", True, stable_guid("sa:cfg-check-updates"), 1),
-            make_set_arg("strReplaceUpdateNotifyChat", True, stable_guid("sa:cfg-notify-chat"), 2),
-            make_set_arg(
-                "strReplaceDefaultFilePath",
-                r"plugins\sbot_stringreplace\data\replacements.txt",
-                stable_guid("sa:cfg-default-path"),
-                3,
-            ),
-        ],
-    )
-
-    # 2. Settings - Language (8 built-in languages + custom with thematic subgroup)
-    custom_group_id = stable_guid("sa:lang-custom-group")
-    update_subgroup_id = stable_guid("sa:lang-subgroup-update")
-
-    custom_update_messages = [
-        (
-            "strReplaceMsgUpdateAvailable",
-            "🔔 String Replace-Update verfügbar! Aktuell: v%currentVersion% → Neu: v%latestVersion% | %url%",
-        ),
-        (
-            "strReplaceMsgUpdateUpToDate",
-            "✅ String Replace ist auf dem neuesten Stand (v%currentVersion%).",
-        ),
-        (
-            "strReplaceMsgUpdateCheckFailed",
-            "⚠️ Update-Prüfung fehlgeschlagen (aktuell: v%currentVersion%). Details im Streamer.bot-Log.",
-        ),
-        (
-            "strReplaceMsgUpdateDenied",
-            "❌ %user%, nur der Broadcaster darf den Update-Check ausführen!",
-        ),
-        (
-            "strReplaceMsgUpdateDownloadSuccess",
-            "📦 Update v%latestVersion% gespeichert (%filePath%) & in die Zwischenablage kopiert! In Streamer.bot: Import → Strg+V → Import.",
-        ),
-        (
-            "strReplaceMsgUpdateDownloadFileOnly",
-            "📦 Update v%latestVersion% gespeichert unter: %filePath% (Inhalt kopieren → Streamer.bot → Import).",
-        ),
-        (
-            "strReplaceMsgUpdateDownloadFailed",
-            "❌ Download von Update v%latestVersion% fehlgeschlagen. Details im Streamer.bot-Log.",
-        ),
-        (
-            "strReplaceMsgUpdateDownloadDenied",
-            "❌ %user%, nur der Broadcaster darf das Update herunterladen!",
-        ),
-    ]
-
-    update_msg_subactions = [
-        make_set_arg(key, default_text, stable_guid(f"sa:lang-msg:{key}"), idx, parent_id=update_subgroup_id)
-        for idx, (key, default_text) in enumerate(custom_update_messages)
-    ]
-
-    settings_lang_action = make_action(
-        action_id=settings_lang_action_id,
-        name="[String Replace] - Settings GUI - Legacy Language",
-        group="[sbot_stringreplace] String Replace - Settings GUI",
-        sub_actions=[
-            make_comment(
-                "Available Built-in Languages: custom, de (German), en (English), es (Spanish), fr (French), pt-br (Portuguese), tr (Turkish), nl (Dutch), pl (Polish)",
-                "#80FF00",
-                stable_guid("sa:lang-comment"),
-                0,
-            ),
-            make_set_arg("strReplaceLanguage", "de", stable_guid("sa:lang-value"), 1),
-            make_group(
-                name="Custom Language: Only applies when %strReplaceLanguage% is set to 'custom'",
-                color="#00FFFF",
-                guid=custom_group_id,
-                index=2,
-                sub_actions=[
-                    make_group(
-                        name="1. Update System",
-                        color="#FFD700",
-                        guid=update_subgroup_id,
-                        index=0,
-                        sub_actions=update_msg_subactions,
-                        parent_id=custom_group_id,
-                    )
-                ],
-            ),
-        ],
-    )
-
-    # 3. Update Check Action (!strReplaceUpdate - Broadcaster only)
+    # 1. Update Check Action (!strReplaceUpdate - Broadcaster only)
     update_check_action = make_action(
         action_id=update_check_action_id,
         name="[String Replace] - Core - Update Check (!strReplaceUpdate)",
         group="[sbot_stringreplace] String Replace - Core",
         triggers=[make_command_trigger(cmd_update_id, stable_guid("trig:cmd-update"))],
         sub_actions=[
-            make_run_action(settings_config_action_id, stable_guid("sa:upd-run-cfg"), 0),
-            make_run_action(settings_lang_action_id, stable_guid("sa:upd-run-lang"), 1),
-            make_exec_method("CheckUpdateManual", stable_guid("sa:upd-exec-check"), 2),
+            make_exec_method("CheckUpdateManual", stable_guid("sa:upd-exec-check"), 0),
         ],
     )
 
-    # 4. Get Update Action (!strReplaceGetUpdate [force] [full] - Broadcaster only)
+    # 2. Get Update Action (!strReplaceGetUpdate [force] [full] - Broadcaster only)
     get_update_action = make_action(
         action_id=get_update_action_id,
         name="[String Replace] - Core - Update Download (!strReplaceGetUpdate)",
         group="[sbot_stringreplace] String Replace - Core",
         triggers=[make_command_trigger(cmd_get_update_id, stable_guid("trig:cmd-get-update"))],
         sub_actions=[
-            make_run_action(settings_config_action_id, stable_guid("sa:getupd-run-cfg"), 0),
-            make_run_action(settings_lang_action_id, stable_guid("sa:getupd-run-lang"), 1),
-            make_exec_method("DownloadUpdate", stable_guid("sa:getupd-exec-dl"), 2),
+            make_exec_method("DownloadUpdate", stable_guid("sa:getupd-exec-dl"), 0),
         ],
     )
 
-    # 5. Startup Update Check Action (optional Streamer.bot Started trigger)
+    # 3. Startup Update Check Action (optional Streamer.bot Started trigger)
     startup_update_action = make_action(
         action_id=startup_update_action_id,
         name="[String Replace] - Core - Startup Update Check",
@@ -369,9 +265,7 @@ def build_export_objects(main_cs_bytes: bytes, version: str):
                 stable_guid("sa:startup-comment"),
                 0,
             ),
-            make_run_action(settings_config_action_id, stable_guid("sa:startup-run-cfg"), 1),
-            make_run_action(settings_lang_action_id, stable_guid("sa:startup-run-lang"), 2),
-            make_exec_method("CheckForUpdate", stable_guid("sa:startup-exec-check"), 3),
+            make_exec_method("CheckForUpdate", stable_guid("sa:startup-exec-check"), 1),
         ],
     )
 
@@ -497,8 +391,6 @@ def build_export_objects(main_cs_bytes: bytes, version: str):
             "actions": [
                 core_action,
                 settings_open_gui_action,
-                settings_config_action,
-                settings_lang_action,
                 update_check_action,
                 get_update_action,
                 startup_update_action,
@@ -599,6 +491,8 @@ def verify_package(label: str, path: str, main_cs_bytes: bytes, expected_version
         assert len(queues) == 0, f"{label}: update.sb must have 0 queues"
     else:
         assert len(actions) >= 5, f"{label}: import.sb should include Core, Settings, Update, and Example actions"
+        legacy_actions = [a.get("name") for a in actions if "Legacy Config" in (a.get("name") or "") or "Legacy Language" in (a.get("name") or "")]
+        assert not legacy_actions, f"{label}: legacy settings actions must not be exported in import.sb: {legacy_actions}"
         cmd_names = [c.get("command") for c in commands]
         assert "!strReplaceUpdate" in cmd_names, f"{label}: missing !strReplaceUpdate command"
         assert "!strReplaceGetUpdate" in cmd_names, f"{label}: missing !strReplaceGetUpdate command"
