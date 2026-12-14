@@ -54,8 +54,8 @@ public class CPHInline
 
     private const int UpdateCheckIntervalHours = 24;
     private const int ManualUpdateCooldownSeconds = 15;
-    private const int UpdateCheckTimeoutMs = 3000;
-    private const int UpdateDownloadTimeoutMs = 10000;
+    private const int UpdateCheckTimeoutMs = 8000;
+    private const int UpdateDownloadTimeoutMs = 15000;
     private const int MaxChatMessageLength = 490;
     private const int MaxInputTextLength = 10000;
     private const int MaxReleaseJsonBytes = 512 * 1024;             // 512 KB
@@ -63,8 +63,9 @@ public class CPHInline
     private const int MaxImportDownloadBytes = 2 * 1024 * 1024;     // 2 MB
     private const int MaxImportDecompressedBytes = 4 * 1024 * 1024; // 4 MB (Zip-Bomb-Schutz)
 
-    // Persistente Global-Variable-Keys (Prefix: STRREPLACE_)
-    private const string GlobalPrefix = "STRREPLACE_";
+    // Persistente Global-Variable-Keys (Prefix: sbot_stringreplace_)
+    private const string GlobalPrefix = "sbot_stringreplace_";
+    private const string LegacyGlobalPrefix = "STRREPLACE_";
     private const string VarLanguage = GlobalPrefix + "strReplaceLanguage";
     private const string VarDefaultFilePath = GlobalPrefix + "strReplaceDefaultFilePath";
     private const string VarCheckForUpdates = GlobalPrefix + "strReplaceCheckForUpdates";
@@ -714,7 +715,7 @@ public class CPHInline
                 }
 
                 string shortSha = sha.Substring(0, 7).ToLowerInvariant();
-                string installedSha = GetGlobalStringRaw(VarInstalledDevSha);
+                string installedSha = GetGlobalStringRaw(VarInstalledDevSha); installedSha = ResolveInstalledDevShaWithFolderFallback(installedSha);
                 bool isDevScript = ScriptVersion.IndexOf("-dev", StringComparison.OrdinalIgnoreCase) >= 0;
                 bool updateAvailable = !isDevScript || string.IsNullOrEmpty(installedSha) ||
                     !string.Equals(installedSha, shortSha, StringComparison.OrdinalIgnoreCase);
@@ -2196,18 +2197,36 @@ public class CPHInline
         }
     }
 
+    private string GetLegacyOrCurrentGlobal(string unifiedKey)
+    {
+        string v = GetGlobalStringRaw(unifiedKey);
+        if (!string.IsNullOrEmpty(v)) return v;
+        if (unifiedKey != null && unifiedKey.StartsWith(GlobalPrefix, StringComparison.Ordinal))
+            return GetGlobalStringRaw(LegacyGlobalPrefix + unifiedKey.Substring(GlobalPrefix.Length));
+        return "";
+    }
+
+    private string GetLegacyOrCurrentGlobalPreserveSpaces(string unifiedKey)
+    {
+        string v = GetGlobalStringPreserveSpaces(unifiedKey);
+        if (!string.IsNullOrEmpty(v)) return v;
+        if (unifiedKey != null && unifiedKey.StartsWith(GlobalPrefix, StringComparison.Ordinal))
+            return GetGlobalStringPreserveSpaces(LegacyGlobalPrefix + unifiedKey.Substring(GlobalPrefix.Length));
+        return "";
+    }
+
     private bool HasLegacySettings()
     {
-        if (!string.IsNullOrEmpty(GetGlobalStringRaw(VarLanguage))) return true;
-        if (!string.IsNullOrEmpty(GetGlobalStringRaw(VarDefaultFilePath))) return true;
-        if (!string.IsNullOrEmpty(GetGlobalStringRaw(VarCheckForUpdates))) return true;
-        if (!string.IsNullOrEmpty(GetGlobalStringRaw(VarUpdateNotifyChat))) return true;
-        if (!string.IsNullOrEmpty(GetGlobalStringRaw(VarUpdateChannel))) return true;
+        if (!string.IsNullOrEmpty(GetLegacyOrCurrentGlobal(VarLanguage))) return true;
+        if (!string.IsNullOrEmpty(GetLegacyOrCurrentGlobal(VarDefaultFilePath))) return true;
+        if (!string.IsNullOrEmpty(GetLegacyOrCurrentGlobal(VarCheckForUpdates))) return true;
+        if (!string.IsNullOrEmpty(GetLegacyOrCurrentGlobal(VarUpdateNotifyChat))) return true;
+        if (!string.IsNullOrEmpty(GetLegacyOrCurrentGlobal(VarUpdateChannel))) return true;
 
         for (int i = 0; i < CustomMessageKeys.Length; i++)
         {
             string key = CustomMessageKeys[i];
-            string val = GetGlobalStringPreserveSpaces(GlobalPrefix + key);
+            string val = GetLegacyOrCurrentGlobalPreserveSpaces(GlobalPrefix + key);
             if (!string.IsNullOrEmpty(val) &&
                 !string.Equals(val, GetStandardMessagesDe(key), StringComparison.Ordinal) &&
                 !string.Equals(val, GetStandardMessagesEn(key), StringComparison.Ordinal))
@@ -2220,27 +2239,27 @@ public class CPHInline
 
     private void ApplyLegacySettingsTo(StringReplaceSettings target)
     {
-        string legacyLang = GetGlobalStringRaw(VarLanguage);
+        string legacyLang = GetLegacyOrCurrentGlobal(VarLanguage);
         if (!string.IsNullOrEmpty(legacyLang)) target.Language = NormalizeLanguage(legacyLang);
 
-        string legacyPath = GetGlobalStringRaw(VarDefaultFilePath);
+        string legacyPath = GetLegacyOrCurrentGlobal(VarDefaultFilePath);
         if (!string.IsNullOrEmpty(legacyPath)) target.DefaultFilePath = legacyPath;
 
-        string legacyCheck = GetGlobalStringRaw(VarCheckForUpdates);
+        string legacyCheck = GetLegacyOrCurrentGlobal(VarCheckForUpdates);
         if (!string.IsNullOrEmpty(legacyCheck))
         {
             string s = legacyCheck.ToLowerInvariant();
             target.CheckForUpdates = (s == "true" || s == "1" || s == "yes" || s == "ja" || s == "on");
         }
 
-        string legacyNotify = GetGlobalStringRaw(VarUpdateNotifyChat);
+        string legacyNotify = GetLegacyOrCurrentGlobal(VarUpdateNotifyChat);
         if (!string.IsNullOrEmpty(legacyNotify))
         {
             string s = legacyNotify.ToLowerInvariant();
             target.UpdateNotifyChat = (s == "true" || s == "1" || s == "yes" || s == "ja" || s == "on");
         }
 
-        string legacyChan = GetGlobalStringRaw(VarUpdateChannel);
+        string legacyChan = GetLegacyOrCurrentGlobal(VarUpdateChannel);
         if (!string.IsNullOrEmpty(legacyChan)) target.UpdateChannel = NormalizeUpdateChannel(legacyChan);
 
         if (target.CustomMessages == null)
@@ -2249,7 +2268,7 @@ public class CPHInline
         for (int i = 0; i < CustomMessageKeys.Length; i++)
         {
             string key = CustomMessageKeys[i];
-            string val = GetGlobalStringPreserveSpaces(GlobalPrefix + key);
+            string val = GetLegacyOrCurrentGlobalPreserveSpaces(GlobalPrefix + key);
             if (!string.IsNullOrEmpty(val))
             {
                 target.CustomMessages[key] = val;
@@ -3008,7 +3027,7 @@ public class CPHInline
                                 string _uRemSha = _uRemClean.StartsWith("dev-", StringComparison.OrdinalIgnoreCase) ? _uRemClean.Substring(4).Trim() : ((_uRemClean.LastIndexOf('(') >= 0 && _uRemClean.LastIndexOf(')') > _uRemClean.LastIndexOf('(') + 1) ? _uRemClean.Substring(_uRemClean.LastIndexOf('(') + 1, _uRemClean.LastIndexOf(')') - _uRemClean.LastIndexOf('(') - 1).Trim() : _uRemClean); if (_uRemSha.Length > 7) _uRemSha = _uRemSha.Substring(0, 7);
                                 string _uLocSha = "";
                                 try { _uLocSha = (CPH.GetGlobalVar<string>(VarInstalledDevSha, true) ?? "").Trim(); } catch { }
-                                string _uLocShort = _uLocSha.Length >= 7 ? _uLocSha.Substring(0, 7).ToLowerInvariant() : (_uLocSha.Length > 0 ? _uLocSha.ToLowerInvariant() : "unbekannt");
+                                _uLocSha = ResolveInstalledDevShaWithFolderFallback(_uLocSha); string _uLocShort = _uLocSha.Length >= 7 ? _uLocSha.Substring(0, 7).ToLowerInvariant() : (_uLocSha.Length > 0 ? _uLocSha.ToLowerInvariant() : "unbekannt");
                                 txtUpdVersion.Text = "v" + ScriptVersion + " • Commit " + _uLocShort + " (DEV)";
                                 txtUpdBannerRemote.Text = "Remote-Version: v" + ScriptVersion + " • Commit " + _uRemSha + " (DEV)";
                             }
@@ -4502,7 +4521,7 @@ public class CPHInline
                     <TextBlock Text=""➕ Freie Global-Variable setzen"" FontWeight=""Bold"" FontSize=""11.5"" Foreground=""#C4C4DC"" Margin=""0,0,0,6""/>
                     <Grid Margin=""0,0,0,6"">
                       <Grid.ColumnDefinitions><ColumnDefinition Width=""*""/><ColumnDefinition Width=""6""/><ColumnDefinition Width=""82""/></Grid.ColumnDefinitions>
-                      <TextBox x:Name=""TxtCustomVarKey"" Grid.Column=""0"" FontFamily=""Consolas"" ToolTip=""Variablenname (z. B. STRREPLACE_Custom)""/>
+                      <TextBox x:Name=""TxtCustomVarKey"" Grid.Column=""0"" FontFamily=""Consolas"" ToolTip=""Variablenname (z. B. sbot_stringreplace_custom)""/>
                       <ComboBox x:Name=""CmbCustomVarType"" Grid.Column=""2"" Style=""{StaticResource DarkComboBox}""/>
                     </Grid>
                     <Grid>
@@ -4767,5 +4786,33 @@ public class CPHInline
     </Grid>
   </DockPanel>
 </Window>";
+    }
+
+    private string ResolveInstalledDevShaWithFolderFallback(string rawSha)
+    {
+        string s = (rawSha ?? "").Trim().ToLowerInvariant();
+        if (s.StartsWith("dev-", StringComparison.Ordinal)) s = s.Substring(4).Trim();
+        if (string.IsNullOrEmpty(s))
+        {
+            try
+            {
+                string updDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plugins", GitHubRepoName, "updates");
+                if (Directory.Exists(updDir))
+                {
+                    string latestDir = null;
+                    DateTime latestWt = DateTime.MinValue;
+                    string[] dirs = Directory.GetDirectories(updDir, "dev-*");
+                    for (int di = 0; di < dirs.Length; di++)
+                    {
+                        DateTime wt = Directory.GetLastWriteTimeUtc(dirs[di]);
+                        if (wt > latestWt) { latestWt = wt; latestDir = Path.GetFileName(dirs[di]); }
+                    }
+                    if (!string.IsNullOrEmpty(latestDir) && latestDir.Length > 4)
+                        s = latestDir.Substring(4).Trim().ToLowerInvariant();
+                }
+            }
+            catch { }
+        }
+        return s.Length > 7 ? s.Substring(0, 7) : s;
     }
 }

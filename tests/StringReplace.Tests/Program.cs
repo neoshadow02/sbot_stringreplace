@@ -193,7 +193,7 @@ public class Program
         sut.MockBaseDir = baseDir;
         if (disableAutoUpdate)
         {
-            sut.CPH.Globals["STRREPLACE_strReplaceCheckForUpdates"] = "false";
+            sut.CPH.Globals["sbot_stringreplace_strReplaceCheckForUpdates"] = "false";
         }
         return sut;
     }
@@ -449,7 +449,7 @@ public class Program
                 AssertTrue(sut.CPH.SentMessages[0].Contains("CUSTOM NEW v2.2.0"), "Custom template should be used");
                 AssertTrue(sut.CPH.SentMessages[0].Contains("https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v2.2.0"),
                     "FormatTemplateWithFallback should append release URL when %url% is omitted");
-                AssertEqual("CUSTOM NEW v%latestVersion%", (string)sut.CPH.Globals["STRREPLACE_strReplaceMsgUpdateAvailable"]);
+                AssertEqual("CUSTOM NEW v%latestVersion%", (string)sut.CPH.Globals["sbot_stringreplace_strReplaceMsgUpdateAvailable"]);
             });
 
             RunTest("Built-in language does NOT persist custom message globals", () =>
@@ -461,7 +461,7 @@ public class Program
                 sut.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v2.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v2.0.0\"}";
                 sut.CheckUpdateManual();
 
-                AssertTrue(!sut.CPH.Globals.ContainsKey("STRREPLACE_strReplaceMsgUpdateUpToDate"),
+                AssertTrue(!sut.CPH.Globals.ContainsKey("sbot_stringreplace_strReplaceMsgUpdateUpToDate"),
                     "Custom message keys must only be persisted in custom mode");
             });
 
@@ -476,7 +476,7 @@ public class Program
                 viewerCheck.CPH.Args["isBroadcaster"] = false;
                 viewerCheck.CheckUpdateManual();
                 AssertTrue(viewerCheck.CPH.SentMessages[0].Contains("NormalViewer"), "Viewer should be denied");
-                AssertTrue(!viewerCheck.CPH.Globals.ContainsKey("STRREPLACE_last_manual_update_iso"), "Denied user must not trigger check");
+                AssertTrue(!viewerCheck.CPH.Globals.ContainsKey("sbot_stringreplace_last_manual_update_iso"), "Denied user must not trigger check");
 
                 // Moderator rejected on DownloadUpdate
                 var modDl = CreateSut(updateDir, disableAutoUpdate: false);
