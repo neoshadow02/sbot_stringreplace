@@ -54,8 +54,8 @@ public class CPHInline
 
     private const int UpdateCheckIntervalHours = 24;
     private const int ManualUpdateCooldownSeconds = 15;
-    private const int UpdateCheckTimeoutMs = 3000;
-    private const int UpdateDownloadTimeoutMs = 10000;
+    private const int UpdateCheckTimeoutMs = 8000;
+    private const int UpdateDownloadTimeoutMs = 15000;
     private const int MaxChatMessageLength = 490;
     private const int MaxInputTextLength = 10000;
     private const int MaxReleaseJsonBytes = 512 * 1024;             // 512 KB
