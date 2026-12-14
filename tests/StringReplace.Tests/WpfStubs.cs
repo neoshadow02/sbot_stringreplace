@@ -35,6 +35,11 @@ using System.Windows.Threading;
 
 namespace System.Windows
 {
+    public static class Clipboard
+    {
+        public static void SetText(string text) { }
+        public static string GetText() => "";
+    }
     public enum WindowState
     {
         Normal,
