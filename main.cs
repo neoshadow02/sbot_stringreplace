@@ -717,8 +717,8 @@ public class CPHInline
                 string shortSha = sha.Substring(0, 7).ToLowerInvariant();
                 string installedSha = GetGlobalStringRaw(VarInstalledDevSha); installedSha = ResolveInstalledDevShaWithFolderFallback(installedSha);
                 bool isDevScript = ScriptVersion.IndexOf("-dev", StringComparison.OrdinalIgnoreCase) >= 0;
-                bool updateAvailable = !isDevScript || string.IsNullOrEmpty(installedSha) ||
-                    !string.Equals(installedSha, shortSha, StringComparison.OrdinalIgnoreCase);
+                bool updateAvailable = string.IsNullOrEmpty(installedSha) ||
+                    !installedSha.StartsWith(shortSha, StringComparison.OrdinalIgnoreCase);
 
                 res.Success = true;
                 res.UpdateAvailable = updateAvailable;
@@ -3062,7 +3062,7 @@ public class CPHInline
             {
                 bool isDev = rbChanDev.IsChecked == true;
                 bdChanStable.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(isDev ? "#323242" : "#9146FF"));
-                bdChanDev.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(isDev ? "#F59E0B" : "#323242"));
+                bdChanDev.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(isDev ? "#9146FF" : "#323242"));
                 bdChanBadge.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(isDev ? "#3A2B12" : "#143222"));
                 bdChanBadge.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(isDev ? "#B47409" : "#22C55E"));
                 txtChanBadge.Text = isDev ? "CHANNEL: DEV" : "CHANNEL: STABLE";
