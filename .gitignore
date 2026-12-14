@@ -66,3 +66,18 @@ github_token.txt
 
 settings.json
 *_jwt.txt
+
+# Standard sbot_* ignores (secrets, runtime, build & OS artifacts)
+*token*.txt
+*_auth.txt
+*_api_key.txt
+.env
+.env.*
+*.suo
+__pycache__/
+*.pyc
+*.tmp
+*.bak
+*.log
+.DS_Store
+Thumbs.db
