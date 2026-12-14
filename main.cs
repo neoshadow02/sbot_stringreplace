@@ -715,7 +715,7 @@ public class CPHInline
                 }
 
                 string shortSha = sha.Substring(0, 7).ToLowerInvariant();
-                string installedSha = GetGlobalStringRaw(VarInstalledDevSha);
+                string installedSha = GetGlobalStringRaw(VarInstalledDevSha); if (installedSha.Length > 7) installedSha = installedSha.Substring(0, 7).ToLowerInvariant();
                 bool isDevScript = ScriptVersion.IndexOf("-dev", StringComparison.OrdinalIgnoreCase) >= 0;
                 bool updateAvailable = !isDevScript || string.IsNullOrEmpty(installedSha) ||
                     !string.Equals(installedSha, shortSha, StringComparison.OrdinalIgnoreCase);
