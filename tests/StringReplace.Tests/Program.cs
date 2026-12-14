@@ -512,9 +512,9 @@ public class Program
 
                 // Editor Test (no user args) allowed
                 var editorTest = CreateSut(updateDir, disableAutoUpdate: false);
-                editorTest.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v2.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v2.0.0\"}";
+                editorTest.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v2.0.1\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v2.0.1\"}";
                 editorTest.CheckUpdateManual();
-                AssertTrue(editorTest.CPH.SentMessages[0].Contains("2.0.0"), "Editor test without user identity should be allowed");
+                AssertTrue(editorTest.CPH.SentMessages[0].Contains("2.0.1"), "Editor test without user identity should be allowed");
             });
 
             RunTest("Phishing html_url is rejected and replaced with GitHubReleasesFallbackUrl", () =>
