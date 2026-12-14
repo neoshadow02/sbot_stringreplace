@@ -107,10 +107,26 @@ public class TestableCPHInline : CPHInline
         return MockFetchReleaseJson != null ? MockFetchReleaseJson(apiUrl, timeoutMs) : null;
     }
 
+    private string _lastMockPayload;
+
     protected override string DownloadImportString(string rawUrl, int timeoutMs)
     {
+        if (rawUrl != null && rawUrl.EndsWith("/SHA256SUMS", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!string.IsNullOrEmpty(_lastMockPayload))
+            {
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                {
+                    string h = BitConverter.ToString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(_lastMockPayload))).Replace("-", "").ToLowerInvariant();
+                    return h + "  import.sb\n" + h + "  update.sb\n";
+                }
+            }
+            return null;
+        }
         RequestedDownloadUrls.Add(rawUrl);
-        return MockDownloadImport != null ? MockDownloadImport(rawUrl, timeoutMs) : null;
+        string res = MockDownloadImport != null ? MockDownloadImport(rawUrl, timeoutMs) : null;
+        if (!string.IsNullOrEmpty(res)) _lastMockPayload = res;
+        return res;
     }
 
     protected override string GetBaseDirectory()

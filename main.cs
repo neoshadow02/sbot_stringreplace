@@ -844,7 +844,7 @@ public class CPHInline
         {
             string shaFileName = targetFileKind == "update" ? "update.sb" : "import.sb";
             string sumsUrl = string.Format(CultureInfo.InvariantCulture, GitHubRawFileUrlTemplate, Uri.EscapeDataString(info.RefForRaw), Sha256SumsFileName);
-            string sumsContent = HttpGetBounded(sumsUrl, "raw.githubusercontent.com", "text/plain", UpdateCheckTimeoutMs, MaxSha256SumsBytes);
+            string sumsContent = DownloadImportString(sumsUrl, UpdateCheckTimeoutMs);
             if (!VerifyPayloadSha256(importContent, shaFileName, sumsContent, out string shaError))
             {
                 dl.ErrorMessage = "SHA-256 verification failed: " + shaError;
