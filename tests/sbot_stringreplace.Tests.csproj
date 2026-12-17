@@ -37,7 +37,7 @@
 
   <Target Name="GenerateCphInlineAdapter" BeforeTargets="CoreCompile">
     <PropertyGroup>
-      <_MainCsPath>$(MSBuildProjectDirectory)/../../main.cs</_MainCsPath>
+      <_MainCsPath>$(MSBuildProjectDirectory)/../main.cs</_MainCsPath>
       <_GeneratedMainCs>$(IntermediateOutputPath)CPHInline.generated.cs</_GeneratedMainCs>
     </PropertyGroup>
     <GenerateCphAdapter InputFile="$(_MainCsPath)" OutputFile="$(_GeneratedMainCs)" />

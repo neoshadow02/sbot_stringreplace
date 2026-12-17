@@ -34,7 +34,7 @@ jobs:
           python-version: '3.12'
 
       - name: Build & Run StringReplace Tests (C# 7.3)
-        run: dotnet run --project tests/StringReplace.Tests/StringReplace.Tests.csproj --configuration Release
+        run: dotnet run --project tests/sbot_stringreplace.Tests.csproj --configuration Release
 
       - name: Verify import.sb, update.sb, main.cs & README.md Sync
         run: python scripts/build_exports.py --verify
