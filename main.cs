@@ -136,7 +136,7 @@ public class CPHInline
     {
         try
         {
-            StringReplaceSettings s = LoadSettings();
+            StringReplaceSettings s = GetLoadedSettings();
             return s != null && s.DebugMode;
         }
         catch { return false; }
@@ -171,7 +171,7 @@ public class CPHInline
                 return true;
             }
 
-            StringReplaceSettings settings = LoadSettings();
+            StringReplaceSettings settings = GetLoadedSettings();
             bool debug = settings != null && settings.DebugMode;
             int maxLen = settings.MaxInputLength > 0 ? settings.MaxInputLength : MaxInputTextLength;
             string resultText = inputText.Length > maxLen
@@ -274,7 +274,7 @@ public class CPHInline
         try
         {
             EnsurePluginDirectoryAndReadmeLink();
-            StringReplaceSettings settings = LoadSettings();
+            StringReplaceSettings settings = GetLoadedSettings();
             string lang = GetLanguage();
             SyncSettingsFromArgs(lang);
             if (!IsConfigBoolTrue("strReplaceCheckForUpdates", VarCheckForUpdates, settings.CheckForUpdates))
@@ -655,7 +655,7 @@ public class CPHInline
         if (!string.IsNullOrWhiteSpace(argChan))
             return NormalizeUpdateChannel(argChan);
 
-        StringReplaceSettings settings = LoadSettings();
+        StringReplaceSettings settings = GetLoadedSettings();
         return NormalizeUpdateChannel(settings.UpdateChannel);
     }
 
@@ -947,7 +947,7 @@ public class CPHInline
     {
         try
         {
-            StringReplaceSettings settings = LoadSettings();
+            StringReplaceSettings settings = GetLoadedSettings();
             if (!IsConfigBoolTrue("strReplaceCheckForUpdates", VarCheckForUpdates, settings.CheckForUpdates))
                 return;
 
@@ -985,7 +985,7 @@ public class CPHInline
             if (info.UpdateAvailable)
             {
                 CPH.LogWarn($"{LogTag} Update available ({info.Channel})! Current: v{ScriptVersion} -> Latest: v{info.DisplayVersion} | {info.ReleaseUrl}");
-                StringReplaceSettings settings = LoadSettings();
+                StringReplaceSettings settings = GetLoadedSettings();
                 if (isManualCommand || IsConfigBoolTrue("strReplaceUpdateNotifyChat", VarUpdateNotifyChat, settings.UpdateNotifyChat))
                 {
                     string updateMsg = Msg("strReplaceMsgUpdateAvailable", lang)
@@ -1859,7 +1859,7 @@ public class CPHInline
 
     private string GetStoredLanguageFast()
     {
-        StringReplaceSettings settings = LoadSettings();
+        StringReplaceSettings settings = GetLoadedSettings();
         if (settings != null && !string.IsNullOrEmpty(settings.Language))
             return NormalizeLanguage(settings.Language);
         string globalLang = GetGlobalStringRaw(VarLanguage);
@@ -1926,7 +1926,7 @@ public class CPHInline
                 SetVar(GlobalPrefix + key, argVal);
                 return argVal;
             }
-            StringReplaceSettings settings = LoadSettings();
+            StringReplaceSettings settings = GetLoadedSettings();
             if (settings != null && settings.CustomMessages != null &&
                 settings.CustomMessages.TryGetValue(key, out string jsonVal) &&
                 !string.IsNullOrEmpty(jsonVal))
@@ -2151,7 +2151,7 @@ public class CPHInline
         return s;
     }
 
-    private StringReplaceSettings LoadSettings(bool forceReload = false)
+    private StringReplaceSettings GetLoadedSettings(bool forceReload = false)
     {
         string path = GetSettingsFilePath();
         lock (StateLock)
@@ -2276,7 +2276,7 @@ public class CPHInline
         }
     }
 
-    private bool SaveSettings(StringReplaceSettings settings)
+    private bool SaveSettingsWithBackup(StringReplaceSettings settings)
     {
         lock (StateLock)
         {
@@ -2551,7 +2551,7 @@ public class CPHInline
                 try { Dispatcher.CurrentDispatcher.InvokeShutdown(); } catch { }
             };
 
-            StringReplaceSettings settings = LoadSettings(forceReload: true);
+            StringReplaceSettings settings = GetLoadedSettings(forceReload: true);
 
             // --- Header & Navigation ---
             var txtHeaderVersion = (TextBlock)win.FindName("TxtHeaderVersion");
@@ -2713,7 +2713,7 @@ public class CPHInline
             bool pluginVarBoolDraft = false;
             bool suppressPluginVarCatChange = false;
 
-            Func<byte, byte, byte, SolidColorBrush> tab1Brush = delegate(byte r, byte g, byte b)
+            Func<byte, byte, byte, SolidColorBrush> tab1Brush = delegate (byte r, byte g, byte b)
             {
                 return new SolidColorBrush(Color.FromRgb(r, g, b));
             };
@@ -2744,7 +2744,7 @@ public class CPHInline
             };
             rebuildPluginVarCategories();
 
-            Action<bool> updatePluginVarBoolDraftUi = delegate(bool val)
+            Action<bool> updatePluginVarBoolDraftUi = delegate (bool val)
             {
                 pluginVarBoolDraft = val;
                 btnVarBoolTrue.Opacity = val ? 1.0 : 0.45;
@@ -2769,7 +2769,7 @@ public class CPHInline
                 else txtVarStrVal.Text = curVal;
             };
 
-            Action<bool> refreshPluginVarsList = delegate(bool reloadDescriptors)
+            Action<bool> refreshPluginVarsList = delegate (bool reloadDescriptors)
             {
                 if (reloadDescriptors)
                 {
@@ -2807,7 +2807,7 @@ public class CPHInline
             var svTab1Sub0 = (ScrollViewer)win.FindName("Tab1SubPanel0");
             var wpTab1Wrap0 = (WrapPanel)win.FindName("Tab1Wrap0");
 
-            Action<ScrollViewer, WrapPanel> resizeFluidCards = delegate(ScrollViewer sv, WrapPanel wp)
+            Action<ScrollViewer, WrapPanel> resizeFluidCards = delegate (ScrollViewer sv, WrapPanel wp)
             {
                 if (sv == null || wp == null) return;
                 double sbAllowance = sv.ComputedVerticalScrollBarVisibility == Visibility.Visible ? 16.0 : 4.0;
@@ -2828,7 +2828,7 @@ public class CPHInline
                     fe.Margin = new Thickness(0, 0, isLastInRow ? 0 : gap, gap);
                 }
             };
-            Action<ScrollViewer, WrapPanel> scheduleFluidResize = delegate(ScrollViewer sv, WrapPanel wp)
+            Action<ScrollViewer, WrapPanel> scheduleFluidResize = delegate (ScrollViewer sv, WrapPanel wp)
             {
                 resizeFluidCards(sv, wp);
                 win.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, (Action)delegate { resizeFluidCards(sv, wp); });
@@ -2837,7 +2837,7 @@ public class CPHInline
             if (svTab1Sub0 != null && wpTab1Wrap0 != null)
             {
                 svTab1Sub0.SizeChanged += delegate { scheduleFluidResize(svTab1Sub0, wpTab1Wrap0); };
-                svTab1Sub0.ScrollChanged += delegate(object s, ScrollChangedEventArgs e)
+                svTab1Sub0.ScrollChanged += delegate (object s, ScrollChangedEventArgs e)
                 {
                     if (Math.Abs(e.ViewportWidthChange) > 0.1)
                         scheduleFluidResize(svTab1Sub0, wpTab1Wrap0);
@@ -2846,7 +2846,7 @@ public class CPHInline
                 win.Loaded += delegate { scheduleFluidResize(svTab1Sub0, wpTab1Wrap0); };
             }
 
-            Action<int> selectTab1Sub = delegate(int idx)
+            Action<int> selectTab1Sub = delegate (int idx)
             {
                 for (int i = 0; i < tab1SubPanels.Length; i++)
                 {
@@ -2868,7 +2868,7 @@ public class CPHInline
             btnVarReload.Click += delegate { refreshPluginVarsList(true); setStatus("🔄 Alle Live-Variablen frisch aus Streamer.bot geladen.", "#4ADE80"); };
             listPluginVars.SelectionChanged += delegate { loadSelectedPluginVarIntoEditor(); };
 
-            Action<long> stepPluginVarNum = delegate(long delta)
+            Action<long> stepPluginVarNum = delegate (long delta)
             {
                 long cur;
                 long.TryParse((txtVarIntVal.Text ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out cur);
@@ -3020,22 +3020,22 @@ public class CPHInline
                                 string rawVer = string.IsNullOrWhiteSpace(res.DisplayVersion) ? "unbekannt" : res.DisplayVersion.Trim();
                                 string remoteVer = rawVer.StartsWith("v", StringComparison.OrdinalIgnoreCase) || rawVer == "unbekannt" ? rawVer : ("v" + rawVer);
                                 string _uRemClean = (remoteVer ?? "").Trim();
-                            if (_uRemClean.StartsWith("vdev-", StringComparison.OrdinalIgnoreCase)) _uRemClean = _uRemClean.Substring(1);
-                            bool _uIsDev = (rbChanDev != null && rbChanDev.IsChecked == true) || _uRemClean.StartsWith("dev-", StringComparison.OrdinalIgnoreCase);
-                            if (_uIsDev)
-                            {
-                                string _uRemSha = _uRemClean.StartsWith("dev-", StringComparison.OrdinalIgnoreCase) ? _uRemClean.Substring(4).Trim() : ((_uRemClean.LastIndexOf('(') >= 0 && _uRemClean.LastIndexOf(')') > _uRemClean.LastIndexOf('(') + 1) ? _uRemClean.Substring(_uRemClean.LastIndexOf('(') + 1, _uRemClean.LastIndexOf(')') - _uRemClean.LastIndexOf('(') - 1).Trim() : _uRemClean); if (_uRemSha.Length > 7) _uRemSha = _uRemSha.Substring(0, 7);
-                                string _uLocSha = "";
-                                try { _uLocSha = (CPH.GetGlobalVar<string>(VarInstalledDevSha, true) ?? "").Trim(); } catch { }
-                                _uLocSha = ResolveInstalledDevShaWithFolderFallback(_uLocSha); string _uLocShort = _uLocSha.Length >= 7 ? _uLocSha.Substring(0, 7).ToLowerInvariant() : (_uLocSha.Length > 0 ? _uLocSha.ToLowerInvariant() : "unbekannt");
-                                txtUpdVersion.Text = "v" + ScriptVersion + " • Commit " + _uLocShort + " (DEV)";
-                                txtUpdBannerRemote.Text = "Remote-Version: v" + ScriptVersion + " • Commit " + _uRemSha + " (DEV)";
-                            }
-                            else
-                            {
-                                txtUpdVersion.Text = "v" + ScriptVersion + " (STABLE)";
-                                txtUpdBannerRemote.Text = "Remote-Version: " + (_uRemClean == "unbekannt" || _uRemClean.StartsWith("v", StringComparison.OrdinalIgnoreCase) ? _uRemClean : ("v" + _uRemClean));
-                            }
+                                if (_uRemClean.StartsWith("vdev-", StringComparison.OrdinalIgnoreCase)) _uRemClean = _uRemClean.Substring(1);
+                                bool _uIsDev = (rbChanDev != null && rbChanDev.IsChecked == true) || _uRemClean.StartsWith("dev-", StringComparison.OrdinalIgnoreCase);
+                                if (_uIsDev)
+                                {
+                                    string _uRemSha = _uRemClean.StartsWith("dev-", StringComparison.OrdinalIgnoreCase) ? _uRemClean.Substring(4).Trim() : ((_uRemClean.LastIndexOf('(') >= 0 && _uRemClean.LastIndexOf(')') > _uRemClean.LastIndexOf('(') + 1) ? _uRemClean.Substring(_uRemClean.LastIndexOf('(') + 1, _uRemClean.LastIndexOf(')') - _uRemClean.LastIndexOf('(') - 1).Trim() : _uRemClean); if (_uRemSha.Length > 7) _uRemSha = _uRemSha.Substring(0, 7);
+                                    string _uLocSha = "";
+                                    try { _uLocSha = (CPH.GetGlobalVar<string>(VarInstalledDevSha, true) ?? "").Trim(); } catch { }
+                                    _uLocSha = ResolveInstalledDevShaWithFolderFallback(_uLocSha); string _uLocShort = _uLocSha.Length >= 7 ? _uLocSha.Substring(0, 7).ToLowerInvariant() : (_uLocSha.Length > 0 ? _uLocSha.ToLowerInvariant() : "unbekannt");
+                                    txtUpdVersion.Text = "v" + ScriptVersion + " • Commit " + _uLocShort + " (DEV)";
+                                    txtUpdBannerRemote.Text = "Remote-Version: v" + ScriptVersion + " • Commit " + _uRemSha + " (DEV)";
+                                }
+                                else
+                                {
+                                    txtUpdVersion.Text = "v" + ScriptVersion + " (STABLE)";
+                                    txtUpdBannerRemote.Text = "Remote-Version: " + (_uRemClean == "unbekannt" || _uRemClean.StartsWith("v", StringComparison.OrdinalIgnoreCase) ? _uRemClean : ("v" + _uRemClean));
+                                }
                                 if (res.UpdateAvailable)
                                 {
                                     styleUpdateBanner("outdated");
@@ -3414,7 +3414,7 @@ public class CPHInline
                 settings.DebugMode = chkDebugMode.IsChecked == true;
                 if (cmbLanguage.SelectedItem is ComboBoxItem ci && ci.Tag is string langTag)
                     settings.Language = NormalizeLanguage(langTag);
-                SaveSettings(settings);
+                SaveSettingsWithBackup(settings);
             };
 
             btnUpdDownload.Click += (s, e) =>
@@ -3570,7 +3570,7 @@ public class CPHInline
                     return;
                 }
                 ApplyLegacySettingsTo(settings);
-                SaveSettings(settings);
+                SaveSettingsWithBackup(settings);
                 lastKnownSettingsWriteUtc = readSettingsWriteUtc();
                 populateUiFromSettings();
                 setStatus("Legacy-Einstellungen erfolgreich nach settings.json migriert.", "#4ADE80");
@@ -3749,7 +3749,7 @@ public class CPHInline
 
             btnReloadSettings.Click += (s, e) =>
             {
-                settings = LoadSettings(forceReload: true);
+                settings = GetLoadedSettings(forceReload: true);
                 lastKnownSettingsWriteUtc = readSettingsWriteUtc();
                 ApplySettingsToRuntimeGlobals(settings);
                 populateUiFromSettings();
@@ -3771,7 +3771,7 @@ public class CPHInline
                 if (diskWriteUtc != DateTime.MinValue && diskWriteUtc != lastKnownSettingsWriteUtc)
                 {
                     lastKnownSettingsWriteUtc = diskWriteUtc;
-                    settings = LoadSettings(forceReload: true);
+                    settings = GetLoadedSettings(forceReload: true);
                     ApplySettingsToRuntimeGlobals(settings);
                     populateUiFromSettings();
                     setStatus("🔄 settings.json extern aktualisiert — live synchronisiert.", "#4ADE80");
@@ -3792,7 +3792,7 @@ public class CPHInline
                 if (confirm != MessageBoxResult.Yes) return;
 
                 settings = new StringReplaceSettings();
-                if (SaveSettings(settings))
+                if (SaveSettingsWithBackup(settings))
                 {
                     lastKnownSettingsWriteUtc = readSettingsWriteUtc();
                     populateUiFromSettings();
@@ -3820,7 +3820,7 @@ public class CPHInline
                 if (cmbLanguage.SelectedItem is ComboBoxItem ci && ci.Tag is string langTag)
                     settings.Language = NormalizeLanguage(langTag);
 
-                if (SaveSettings(settings))
+                if (SaveSettingsWithBackup(settings))
                 {
                     lastKnownSettingsWriteUtc = readSettingsWriteUtc();
                     setStatus("Einstellungen gespeichert (Backup erstellt).", "#22C55E");
@@ -4345,8 +4345,8 @@ public class CPHInline
         </StackPanel>
         <StackPanel Grid.Column=""1"" Orientation=""Horizontal"">
           <Button x:Name=""BtnDefaults"" Content=""↺ Standardwerte"" Style=""{StaticResource DarkButton}"" Margin=""0,0,8,0""/>
-          <Button x:Name=""BtnClose"" Content=""Abbrechen"" Style=""{StaticResource DarkButton}"" Margin=""0,0,8,0""/>
-          <Button x:Name=""BtnSave"" Content=""💾 Speichern"" Style=""{StaticResource PrimaryButton}""/>
+          <Button x:Name=""BtnSave"" Content=""💾 Speichern"" Style=""{StaticResource PrimaryButton}"" MinWidth=""125""/>
+          <Button x:Name=""BtnClose"" Content=""Schließen"" Style=""{StaticResource DarkButton}"" Margin=""0,0,8,0""/>
         </StackPanel>
       </Grid>
     </Border>
