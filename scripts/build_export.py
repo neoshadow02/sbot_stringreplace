@@ -12,6 +12,7 @@ Usage:
 import argparse
 import base64
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -22,6 +23,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAIN_CS_PATH = os.path.join(REPO_ROOT, "main.cs")
 IMPORT_SB_PATH = os.path.join(REPO_ROOT, "import.sb")
 UPDATE_SB_PATH = os.path.join(REPO_ROOT, "update.sb")
+SHA256SUMS_PATH = os.path.join(REPO_ROOT, "SHA256SUMS")
 README_PATH = os.path.join(REPO_ROOT, "README.md")
 
 # Deterministic namespace for new sbot_stringreplace GUIDs
@@ -605,8 +607,16 @@ def main():
     with open(UPDATE_SB_PATH, "w", encoding="ascii", newline="\n") as f:
         f.write(update_sb + "\n")
 
+    with open(IMPORT_SB_PATH, "rb") as f:
+        import_sha = hashlib.sha256(f.read()).hexdigest()
+    with open(UPDATE_SB_PATH, "rb") as f:
+        update_sha = hashlib.sha256(f.read()).hexdigest()
+    with open(SHA256SUMS_PATH, "w", encoding="ascii", newline="\n") as f:
+        f.write(f"{import_sha}  import.sb\n")
+        f.write(f"{update_sha}  update.sb\n")
+
     sync_readme_import(import_sb)
-    print(f"Generated import.sb ({len(import_sb)} chars), update.sb ({len(update_sb)} chars) and synced README.md for v{version}")
+    print(f"Generated import.sb ({len(import_sb)} chars), update.sb ({len(update_sb)} chars), SHA256SUMS, and synced README.md for v{version}")
     return 0
 
 
