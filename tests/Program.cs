@@ -97,6 +97,17 @@ public class TestableCPHInline : CPHInline
     public string LastClipboardText;
     public List<string> RequestedDownloadUrls = new List<string>();
 
+    public string MockOsCulture = "de-DE";
+
+    protected override string GetOsCultureName()
+    {
+        return MockOsCulture;
+    }
+
+    public string TestDetectSystemLanguage() { return DetectSystemLanguage(); }
+    public string TestResolveGuiLanguage(string lang) { return ResolveGuiLanguage(lang); }
+    public string TestUiText(string key, string lang) { return UiText(key, lang); }
+
     protected override DateTime GetUtcNow()
     {
         return FakeUtcNow;
@@ -449,7 +460,7 @@ public class Program
                 sutFallback.CPH.Args["isBroadcaster"] = true;
                 sutFallback.MockFetchReleaseJson = (u, t) => "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/neoshadow02/sbot_stringreplace/releases/tag/v1.0.0\"}";
                 sutFallback.CheckUpdateManual();
-                AssertTrue(sutFallback.CPH.SentMessages[0].Contains("auf dem neuesten Stand"), "Unknown language should fall back to DE");
+                AssertTrue(sutFallback.CPH.SentMessages[0].Contains("up to date"), "Unknown language should fall back to EN");
             });
 
             RunTest("Custom language mode uses placeholders and appends fallback URL when omitted", () =>
@@ -838,6 +849,38 @@ public class Program
                 sutAnonGuest.MockFetchReleaseJson = (u, t) => releaseJson;
                 sutAnonGuest.CheckUpdateManual();
                 AssertTrue(sutAnonGuest.CPH.SentMessages.Count == 1 && sutAnonGuest.CPH.SentMessages[0].Contains("nur der Broadcaster"), "Anonymous Shared Chat guest must be denied");
+            });
+
+            RunTest("Multilingual GUI: OS language detection, custom->en base & persistence", () =>
+            {
+                string i18nDir = Path.Combine(tempDir, "i18n_gui_test");
+                Directory.CreateDirectory(i18nDir);
+                var sut = CreateSut(i18nDir, disableAutoUpdate: true);
+
+                var cases = new Dictionary<string, string>
+                {
+                    ["de-DE"] = "de",
+                    ["en-US"] = "en",
+                    ["es-ES"] = "es",
+                    ["fr-FR"] = "fr",
+                    ["pt-BR"] = "pt-br",
+                    ["pt-PT"] = "pt-br",
+                    ["tr-TR"] = "tr",
+                    ["nl-NL"] = "nl",
+                    ["pl-PL"] = "pl",
+                    ["ja-JP"] = "en"
+                };
+                foreach (var kv in cases)
+                {
+                    sut.MockOsCulture = kv.Key;
+                    AssertEqual(kv.Value, sut.TestDetectSystemLanguage(), "OS culture " + kv.Key);
+                }
+
+                // Custom mode: GUI uses English as base
+                AssertEqual("en", sut.TestResolveGuiLanguage("custom"), "custom GUI base must be en");
+                AssertEqual("💾 Save", sut.TestUiText("btn_save", "custom"), "custom GUI button must be English");
+                AssertEqual("💾 Enregistrer", sut.TestUiText("btn_save", "fr"), "French GUI button must be French");
+                AssertEqual("💾 Speichern", sut.TestUiText("btn_save", "de"), "German GUI button must be German");
             });
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");

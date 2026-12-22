@@ -147,7 +147,9 @@ namespace System.Windows
     public delegate void SizeChangedEventHandler(object sender, SizeChangedEventArgs e);
     public delegate void ScrollChangedEventHandler(object sender, ScrollChangedEventArgs e);
 
-    public class UIElement
+    public class DependencyObject { }
+
+    public class UIElement : DependencyObject
     {
         public Visibility Visibility { get; set; }
         public bool IsEnabled { get; set; } = true;
@@ -165,10 +167,20 @@ namespace System.Windows
 
     public class FrameworkElement : UIElement
     {
+        public object Tag { get; set; }
+        public object ToolTip { get; set; }
         public event RoutedEventHandler Loaded;
         public event SizeChangedEventHandler SizeChanged;
         public void RaiseLoaded() { Loaded?.Invoke(this, new RoutedEventArgs()); }
         public void RaiseSizeChanged() { SizeChanged?.Invoke(this, new SizeChangedEventArgs()); }
+    }
+
+    public static class LogicalTreeHelper
+    {
+        public static System.Collections.IEnumerable GetChildren(DependencyObject current)
+        {
+            return new object[0];
+        }
     }
 
     public class Window : FrameworkElement
@@ -212,9 +224,13 @@ namespace System.Windows.Controls
         Bottom
     }
 
-    public class Button : UIElement
+    public class ContentControl : FrameworkElement
     {
         public object Content { get; set; }
+    }
+
+    public class Button : ContentControl
+    {
         public Brush Background { get; set; }
         public Brush Foreground { get; set; }
         public Brush BorderBrush { get; set; }
@@ -227,7 +243,7 @@ namespace System.Windows.Controls
         public void RaiseClick() { Click?.Invoke(this, EventArgs.Empty); }
     }
 
-    public class TextBlock : UIElement
+    public class TextBlock : FrameworkElement
     {
         public string Text { get; set; }
         public Brush Foreground { get; set; }
@@ -237,7 +253,7 @@ namespace System.Windows.Controls
         public TextWrapping TextWrapping { get; set; }
     }
 
-    public class TextBox : UIElement
+    public class TextBox : FrameworkElement
     {
         public string Text { get; set; }
         public int CaretIndex { get; set; }
@@ -246,14 +262,14 @@ namespace System.Windows.Controls
         public void RaiseTextChanged() { TextChanged?.Invoke(this, EventArgs.Empty); }
     }
 
-    public class PasswordBox : UIElement
+    public class PasswordBox : FrameworkElement
     {
         public string Password { get; set; }
         public event EventHandler PasswordChanged;
         public void RaisePasswordChanged() { PasswordChanged?.Invoke(this, EventArgs.Empty); }
     }
 
-    public class CheckBox : UIElement
+    public class CheckBox : ContentControl
     {
         public bool? IsChecked { get; set; }
     }
