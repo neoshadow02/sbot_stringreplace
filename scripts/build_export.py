@@ -25,6 +25,7 @@ IMPORT_SB_PATH = os.path.join(REPO_ROOT, "import.sb")
 UPDATE_SB_PATH = os.path.join(REPO_ROOT, "update.sb")
 SHA256SUMS_PATH = os.path.join(REPO_ROOT, "SHA256SUMS")
 README_PATH = os.path.join(REPO_ROOT, "README.md")
+CATALOG_JSON_PATH = os.path.join(REPO_ROOT, "plugin.catalog.json")
 
 # Deterministic namespace for new sbot_stringreplace GUIDs
 UUID_NAMESPACE = uuid.UUID("c469b752-975a-4f38-8d2e-94c8e7c5a102")
@@ -573,6 +574,18 @@ def verify_readme_sync(import_sb_string: str):
     print("[PASS] README.md <details> import string matches import.sb byte-for-byte")
 
 
+def sync_catalog(version: str):
+    if not os.path.exists(CATALOG_JSON_PATH) or not version:
+        return
+    with open(CATALOG_JSON_PATH, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    if data.get("version") != version:
+        data["version"] = version
+        with open(CATALOG_JSON_PATH, "w", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+        print(f"[OK] Synced plugin.catalog.json version -> {version}")
+
+
 def sync_readme_import(import_sb_string: str):
     readme = open(README_PATH, "r", encoding="utf-8").read()
     pattern = r"(<details>.*?```text\r?\n)(.*?)(\r?\n```.*?</details>)"
@@ -594,6 +607,10 @@ def main():
     if args.verify:
         import_sb = verify_package("import.sb", IMPORT_SB_PATH, main_cs_bytes, version, is_update_only=False)
         verify_package("update.sb", UPDATE_SB_PATH, main_cs_bytes, version, is_update_only=True)
+        if os.path.exists(CATALOG_JSON_PATH):
+            with open(CATALOG_JSON_PATH, "r", encoding="utf-8") as f:
+                catalog = json.load(f)
+            assert catalog.get("version") == version, f"plugin.catalog.json version ({catalog.get('version')}) != ScriptVersion ({version})"
         verify_readme_sync(import_sb)
         print(f"ALL EXPORT CHECKS PASSED (v{version})!")
         return 0
@@ -615,6 +632,7 @@ def main():
         f.write(f"{import_sha}  import.sb\n")
         f.write(f"{update_sha}  update.sb\n")
 
+    sync_catalog(version)
     sync_readme_import(import_sb)
     print(f"Generated import.sb ({len(import_sb)} chars), update.sb ({len(update_sb)} chars), SHA256SUMS, and synced README.md for v{version}")
     return 0
