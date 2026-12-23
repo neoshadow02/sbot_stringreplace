@@ -3825,35 +3825,25 @@ public class CPHInline
                                 else if (entry.BadgeType == "IMPROVE") badgeBg = "#1E40AF";
                                 else if (entry.BadgeType == "RELEASE") badgeBg = "#065F46";
 
+                                string badgeText = string.IsNullOrWhiteSpace(entry.BadgeType) ? (mode == "dev" ? "COMMIT" : "RELEASE") : entry.BadgeType.Trim().ToUpperInvariant();
+                                SolidColorBrush bBg = new SolidColorBrush(Color.FromRgb(34, 34, 46));
+                                SolidColorBrush bBd = new SolidColorBrush(Color.FromRgb(78, 78, 102));
+                                SolidColorBrush bFg = new SolidColorBrush(Color.FromRgb(210, 210, 228));
+                                if (badgeText == "FIX") { bBg = new SolidColorBrush(Color.FromRgb(20, 50, 34)); bBd = new SolidColorBrush(Color.FromRgb(34, 197, 94)); bFg = new SolidColorBrush(Color.FromRgb(74, 222, 128)); }
+                                else if (badgeText == "FEAT" || badgeText == "RELEASE") { bBg = new SolidColorBrush(Color.FromRgb(46, 34, 72)); bBd = new SolidColorBrush(Color.FromRgb(145, 70, 255)); bFg = new SolidColorBrush(Color.FromRgb(196, 155, 255)); }
+
                                 Border card = new Border
                                 {
-                                    Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1C1C26")),
-                                    BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#2E2E3E")),
+                                    Background = new SolidColorBrush(Color.FromRgb(23, 23, 30)),
+                                    BorderBrush = new SolidColorBrush(Color.FromRgb(50, 50, 66)),
                                     BorderThickness = new Thickness(1),
                                     CornerRadius = new CornerRadius(6),
-                                    Padding = new Thickness(10, 8, 10, 8),
+                                    Padding = new Thickness(12, 10, 12, 10),
                                     Margin = new Thickness(0, 0, 0, 8)
                                 };
 
-                                DockPanel row = new DockPanel();
-
-                                Border badge = new Border
-                                {
-                                    Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(badgeBg)),
-                                    CornerRadius = new CornerRadius(4),
-                                    Padding = new Thickness(6, 2, 6, 2),
-                                    Margin = new Thickness(0, 0, 8, 0),
-                                    VerticalAlignment = VerticalAlignment.Center
-                                };
-                                badge.Child = new TextBlock
-                                {
-                                    Text = entry.BadgeType,
-                                    FontSize = 10,
-                                    FontWeight = FontWeights.Bold,
-                                    Foreground = Brushes.White
-                                };
-                                DockPanel.SetDock(badge, Dock.Left);
-                                row.Children.Add(badge);
+                                StackPanel cardStack = new StackPanel();
+                                DockPanel topDock = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 0, 0, 6) };
 
                                 if (!string.IsNullOrEmpty(entry.HtmlUrl))
                                 {
@@ -3861,41 +3851,54 @@ public class CPHInline
                                     Button btnLink = new Button
                                     {
                                         Content = "↗ GitHub",
-                                        Padding = new Thickness(8, 2, 8, 2),
-                                        FontSize = 11,
-                                        Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#2A2A38")),
-                                        Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#C4B5FD")),
-                                        BorderThickness = new Thickness(0),
-                                        Cursor = System.Windows.Input.Cursors.Hand,
-                                        VerticalAlignment = VerticalAlignment.Center,
-                                        Margin = new Thickness(8, 0, 0, 0)
+                                        Style = (Style)win.FindResource("DarkButton"),
+                                        Padding = new Thickness(10, 3, 10, 3),
+                                        FontSize = 11.5
                                     };
                                     btnLink.Click += (ls, le) =>
                                     {
                                         try { Process.Start(new ProcessStartInfo { FileName = linkUrl, UseShellExecute = true }); } catch { }
                                     };
                                     DockPanel.SetDock(btnLink, Dock.Right);
-                                    row.Children.Add(btnLink);
+                                    topDock.Children.Add(btnLink);
                                 }
 
-                                StackPanel textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                                textStack.Children.Add(new TextBlock
+                                StackPanel leftMeta = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                                Border badge = new Border
+                                {
+                                    Background = bBg,
+                                    BorderBrush = bBd,
+                                    BorderThickness = new Thickness(1),
+                                    CornerRadius = new CornerRadius(4),
+                                    Padding = new Thickness(7, 2, 7, 2),
+                                    Margin = new Thickness(0, 0, 8, 0)
+                                };
+                                badge.Child = new TextBlock
+                                {
+                                    Text = badgeText,
+                                    FontSize = 10.5,
+                                    FontWeight = FontWeights.Bold,
+                                    Foreground = bFg
+                                };
+                                leftMeta.Children.Add(badge);
+                                if (!string.IsNullOrEmpty(entry.ShortRef))
+                                    leftMeta.Children.Add(new TextBlock { Text = entry.ShortRef, Foreground = new SolidColorBrush(Color.FromRgb(167, 139, 250)), FontFamily = new FontFamily("Consolas"), FontSize = 11.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
+                                if (!string.IsNullOrEmpty(entry.DateText))
+                                    leftMeta.Children.Add(new TextBlock { Text = entry.DateText, Foreground = new SolidColorBrush(Color.FromRgb(140, 140, 165)), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center });
+                                DockPanel.SetDock(leftMeta, Dock.Left);
+                                topDock.Children.Add(leftMeta);
+
+                                cardStack.Children.Add(topDock);
+                                cardStack.Children.Add(new TextBlock
                                 {
                                     Text = entry.Title,
-                                    Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F0F0F8")),
+                                    Foreground = new SolidColorBrush(Color.FromRgb(240, 240, 248)),
                                     FontSize = 12.5,
+                                    FontWeight = FontWeights.SemiBold,
                                     TextWrapping = TextWrapping.Wrap
                                 });
-                                textStack.Children.Add(new TextBlock
-                                {
-                                    Text = entry.ShortRef + "  •  " + entry.DateText,
-                                    Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#8A8AA6")),
-                                    FontSize = 11,
-                                    Margin = new Thickness(0, 2, 0, 0)
-                                });
-                                row.Children.Add(textStack);
 
-                                card.Child = row;
+                                card.Child = cardStack;
                                 spChangelogList.Children.Add(card);
                             }
                         }));
