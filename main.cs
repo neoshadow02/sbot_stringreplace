@@ -4760,76 +4760,79 @@ public class CPHInline
         </Grid>
       </Grid>
 
-      <!-- TAB 2: SPRACHE & TEXTE -->
-      <ScrollViewer x:Name=""PanelLang"" VerticalScrollBarVisibility=""Auto"" HorizontalScrollBarVisibility=""Disabled"" Visibility=""Collapsed"">
-        <StackPanel>
-          <Border Style=""{StaticResource CardStyle}"">
-            <Grid>
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width=""*""/>
-                <ColumnDefinition Width=""14""/>
-                <ColumnDefinition Width=""*""/>
-              </Grid.ColumnDefinitions>
-              <StackPanel Grid.Column=""0"">
-                <TextBlock Tag=""i18n:lang_active_title"" Text=""🌍 ACTIVE LANGUAGE"" Style=""{StaticResource SectionTitle}""/>
-                <ComboBox x:Name=""CmbLanguage"" Style=""{StaticResource DarkComboBox}"">
-                  <ComboBoxItem Tag=""de"" Content=""🇩🇪 Deutsch (de)""/>
-                  <ComboBoxItem Tag=""en"" Content=""🇬🇧 English (en)""/>
-                  <ComboBoxItem Tag=""es"" Content=""🇪🇸 Español (es)""/>
-                  <ComboBoxItem Tag=""fr"" Content=""🇫🇷 Français (fr)""/>
-                  <ComboBoxItem Tag=""pt-br"" Content=""🇧🇷 Português (pt-br)""/>
-                  <ComboBoxItem Tag=""tr"" Content=""🇹🇷 Türkçe (tr)""/>
-                  <ComboBoxItem Tag=""nl"" Content=""🇳🇱 Nederlands (nl)""/>
-                  <ComboBoxItem Tag=""pl"" Content=""🇵🇱 Polski (pl)""/>
-                  <ComboBoxItem Tag=""custom"" Content=""✏️ Custom (GUI: English)""/>
-                </ComboBox>
-              </StackPanel>
-              <StackPanel Grid.Column=""2"">
-                <TextBlock Tag=""i18n:lang_copy_title"" Text=""📋 COPY TEMPLATE TO CUSTOM"" Style=""{StaticResource SectionTitle}""/>
-                <DockPanel>
-                  <Button x:Name=""BtnCopyTemplate"" Tag=""i18n:lang_btn_copy"" DockPanel.Dock=""Right"" Content=""Apply"" Style=""{StaticResource DarkButton}"" Margin=""8,0,0,0""/>
-                  <ComboBox x:Name=""CmbTemplateLang"" Style=""{StaticResource DarkComboBox}"">
-                    <ComboBoxItem Tag=""de"" Content=""Deutsch (de)""/>
-                    <ComboBoxItem Tag=""en"" Content=""English (en)""/>
-                    <ComboBoxItem Tag=""es"" Content=""Español (es)""/>
-                    <ComboBoxItem Tag=""fr"" Content=""Français (fr)""/>
-                    <ComboBoxItem Tag=""pt-br"" Content=""Português (pt-br)""/>
-                    <ComboBoxItem Tag=""tr"" Content=""Türkçe (tr)""/>
-                    <ComboBoxItem Tag=""nl"" Content=""Nederlands (nl)""/>
-                    <ComboBoxItem Tag=""pl"" Content=""Polski (pl)""/>
-                  </ComboBox>
-                </DockPanel>
-              </StackPanel>
-            </Grid>
+      <!-- TAB 2: SPRACHE & TEXTE (Standard-Layout nach Referenz) -->
+      <Grid x:Name=""PanelLang"" Visibility=""Collapsed"">
+        <Grid.RowDefinitions>
+          <RowDefinition Height=""Auto""/>
+          <RowDefinition Height=""12""/>
+          <RowDefinition Height=""*""/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row=""0"" Style=""{StaticResource CardStyle}"" Padding=""14,10"" Margin=""0"">
+          <DockPanel LastChildFill=""False"">
+            <StackPanel DockPanel.Dock=""Left"" Orientation=""Horizontal"" VerticalAlignment=""Center"">
+              <TextBlock Tag=""i18n:lang_active_title"" Text=""Sprache:"" Foreground=""#E8E8F4"" FontWeight=""SemiBold"" FontSize=""13"" VerticalAlignment=""Center"" Margin=""0,0,10,0""/>
+              <ComboBox x:Name=""CmbLanguage"" Style=""{StaticResource DarkComboBox}"" Width=""220"" MinHeight=""32"">
+                <ComboBoxItem Tag=""de"" Content=""🇩🇪 Deutsch (de)""/>
+                <ComboBoxItem Tag=""en"" Content=""🇬🇧 English (en)""/>
+                <ComboBoxItem Tag=""es"" Content=""🇪🇸 Español (es)""/>
+                <ComboBoxItem Tag=""fr"" Content=""🇫🇷 Français (fr)""/>
+                <ComboBoxItem Tag=""pt-br"" Content=""🇧🇷 Português (pt-br)""/>
+                <ComboBoxItem Tag=""tr"" Content=""🇹🇷 Türkçe (tr)""/>
+                <ComboBoxItem Tag=""nl"" Content=""🇳🇱 Nederlands (nl)""/>
+                <ComboBoxItem Tag=""pl"" Content=""🇵🇱 Polski (pl)""/>
+                <ComboBoxItem Tag=""custom"" Content=""✏️ Custom (GUI: English)""/>
+              </ComboBox>
+            </StackPanel>
+            <StackPanel DockPanel.Dock=""Right"" Orientation=""Horizontal"" VerticalAlignment=""Center"">
+              <ComboBox x:Name=""CmbTemplateLang"" Style=""{StaticResource DarkComboBox}"" Width=""140"" MinHeight=""32"" Margin=""0,0,8,0"">
+                <ComboBoxItem Tag=""de"" Content=""Deutsch (de)""/>
+                <ComboBoxItem Tag=""en"" Content=""English (en)""/>
+                <ComboBoxItem Tag=""es"" Content=""Español (es)""/>
+                <ComboBoxItem Tag=""fr"" Content=""Français (fr)""/>
+                <ComboBoxItem Tag=""pt-br"" Content=""Português (pt-br)""/>
+                <ComboBoxItem Tag=""tr"" Content=""Türkçe (tr)""/>
+                <ComboBoxItem Tag=""nl"" Content=""Nederlands (nl)""/>
+                <ComboBoxItem Tag=""pl"" Content=""Polski (pl)""/>
+              </ComboBox>
+              <Button x:Name=""BtnCopyTemplate"" Tag=""i18n:lang_btn_copy"" Content=""📋 Vorlage übernehmen"" Style=""{StaticResource DarkButton}"" Margin=""0,0,8,0""/>
+              <Button x:Name=""BtnResetMessage"" Tag=""i18n:var_btn_reset"" Content=""↺ Standard"" Style=""{StaticResource DarkButton}""/>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <Grid Grid.Row=""2"">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width=""280""/>
+            <ColumnDefinition Width=""14""/>
+            <ColumnDefinition Width=""*""/>
+          </Grid.ColumnDefinitions>
+
+          <Border Grid.Column=""0"" Style=""{StaticResource CardStyle}"" Margin=""0"">
+            <DockPanel>
+              <TextBlock DockPanel.Dock=""Top"" Tag=""i18n:lang_msgs_title"" Text=""📁 NACHRICHTEN-KEYS"" Style=""{StaticResource SectionTitle}"" Margin=""0,0,0,10""/>
+              <ListBox x:Name=""LstMessages"" Background=""#17171E"" BorderBrush=""#323242"" BorderThickness=""1""/>
+            </DockPanel>
           </Border>
 
-          <Border Style=""{StaticResource CardStyle}"">
-            <Grid>
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width=""240""/>
-                <ColumnDefinition Width=""14""/>
-                <ColumnDefinition Width=""*""/>
-              </Grid.ColumnDefinitions>
-              <StackPanel Grid.Column=""0"">
-                <TextBlock Tag=""i18n:lang_msgs_title"" Text=""💬 MESSAGES"" Style=""{StaticResource SectionTitle}""/>
-                <ListBox x:Name=""LstMessages"" Background=""#17171E"" BorderBrush=""#323242"" Height=""240""/>
-              </StackPanel>
-              <StackPanel Grid.Column=""2"">
-                <DockPanel Margin=""0,0,0,6"">
-                  <Button x:Name=""BtnResetMessage"" Tag=""i18n:var_btn_reset"" DockPanel.Dock=""Right"" Content=""↺ Default"" Style=""{StaticResource DarkButton}"" Padding=""8,3"" FontSize=""11""/>
-                  <TextBlock Tag=""i18n:lang_edit_title"" Text=""✏️ EDIT TEXT (CUSTOM MODE ONLY)"" Style=""{StaticResource SectionTitle}"" Margin=""0"" VerticalAlignment=""Center""/>
-                </DockPanel>
-                <WrapPanel x:Name=""WrapTokens"" Margin=""0,0,0,6""/>
-                <TextBox x:Name=""TxtMessageEdit"" AcceptsReturn=""True"" VerticalContentAlignment=""Top"" TextWrapping=""Wrap"" Height=""90"" Margin=""0,0,0,10""/>
-                <TextBlock Tag=""i18n:lang_preview_title"" Text=""👁️ LIVE CHAT PREVIEW"" Foreground=""#9A9AB0"" FontSize=""11"" FontWeight=""Bold"" Margin=""0,0,0,4""/>
-                <Border Background=""#14141B"" BorderBrush=""#2E2E3E"" BorderThickness=""1"" CornerRadius=""6"" Padding=""10,8"">
+          <Border Grid.Column=""2"" Style=""{StaticResource CardStyle}"" Margin=""0"">
+            <DockPanel>
+              <Border DockPanel.Dock=""Bottom"" Background=""#14141B"" BorderBrush=""#2E2E3E"" BorderThickness=""1"" CornerRadius=""6"" Padding=""12,10"" Margin=""0,12,0,0"">
+                <StackPanel>
+                  <TextBlock Tag=""i18n:lang_preview_title"" Text=""💬 Live-Vorschau:"" Foreground=""#9A9AB0"" FontSize=""11.5"" Margin=""0,0,0,4""/>
                   <TextBlock x:Name=""TxtMessagePreview"" TextWrapping=""Wrap"" Foreground=""#E2E2F0"" FontSize=""12.5""/>
-                </Border>
+                </StackPanel>
+              </Border>
+              <StackPanel>
+                <TextBlock Tag=""i18n:lang_edit_title"" Text=""✏️ EDITOR (CUSTOM-MODUS)"" Style=""{StaticResource SectionTitle}"" Margin=""0,0,0,10""/>
+                <TextBox x:Name=""TxtMessageEdit"" AcceptsReturn=""True"" VerticalContentAlignment=""Top"" TextWrapping=""Wrap"" Height=""110"" Margin=""0,0,0,12""/>
+                <TextBlock Text=""Klickbare Platzhalter (fügt an Cursor-Position ein):"" Foreground=""#9A9AB0"" FontSize=""11.5"" Margin=""0,0,0,6""/>
+                <WrapPanel x:Name=""WrapTokens""/>
               </StackPanel>
-            </Grid>
+            </DockPanel>
           </Border>
-        </StackPanel>
-      </ScrollViewer>
+        </Grid>
+      </Grid>
 
       <!-- TAB 3: UPDATE & KANAL (EXAKTES 2-SPALTEN-EINHEITSLAYOUT) -->
       <ScrollViewer x:Name=""PanelUpdate"" VerticalScrollBarVisibility=""Auto"" HorizontalScrollBarVisibility=""Disabled"" Visibility=""Collapsed"">
